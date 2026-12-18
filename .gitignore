@@ -17,6 +17,19 @@ terraform/.build/
 # Uploads
 server/uploads/
 
+# Private recovery and migration artifacts
+.private/
+legacy-data/
+legacy-artifacts/
+legacy-manifest*.json
+*.dump
+*.sql
+*.sql.gz
+*.tar.gz
+*.zip
+!server/prisma/migrations/
+!server/prisma/migrations/**/*.sql
+
 # IDE
 .idea/
 .vscode/

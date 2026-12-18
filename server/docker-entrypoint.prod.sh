@@ -23,13 +23,10 @@ if [ $attempt -eq $max_attempts ]; then
     exit 1
 fi
 
-# Sync database schema
-echo "Syncing database schema..."
-npx prisma db push --skip-generate --accept-data-loss
-
-# Seed database (idempotent - uses upsert)
-echo "Seeding database..."
-node prisma/seed.js
+# Apply only reviewed, checked-in migrations. Production data seeding is an
+# explicit operator action and must never happen implicitly during startup.
+echo "Applying database migrations..."
+npx --no-install prisma migrate deploy
 
 echo "Starting server..."
 exec npm start

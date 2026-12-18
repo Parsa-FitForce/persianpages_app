@@ -174,6 +174,11 @@ All API routes are under `/api` unless noted.
 - Upload field name is `photos`; max 6 images, 5 MB each.
 
 ### SEO and Sitemaps
+- The historical incident analysis and approved recovery direction are recorded in `docs/seo-recovery-strategy.md`; the implementation sequence and acceptance gates are in `docs/seo-recovery-implementation-plan.md`. Read both before changing listing indexability, legacy routes, taxonomy, rendering, deployment health, or migration behavior.
+- Production startup uses checked-in Prisma migrations only and never runs the seed script. Before the first migration-based backend deployment, follow `docs/runbooks/prisma-baseline.md`; CI deliberately blocks the backend unless `PRISMA_BASELINE_20261217_RESOLVED=true` is set as a repository variable after the live schema is proven equivalent.
+- On February 11, 2022, the legacy PHP application lost database authentication and returned the same short database error with HTTP 200 for every dynamic URL until February 23, 2023. Never treat status-only health checks as proof that public pages render correctly: database/rendering failures must return 5xx, and production canaries must validate distinct titles, canonicals, visible body content, and database-backed data on homepage, listing, and browse pages.
+- Preserve durable URL equity. A redesign or slug change requires an inventory and exact redirect mapping for existing URLs. Never redirect unrelated missing pages to the homepage.
+- The historical search footprint came primarily from server-rendered standalone business pages, specific Farsi business categories, and Iran coverage. Continue excluding thin or untrusted records, but do not permanently eliminate complete, currently verified standalone listings from indexing.
 - `server/src/routes/meta.ts` powers browse/listing metadata.
 - `server/src/routes/sitemap.ts` serves sitemap XML and caches generated output.
 - Listing create/update/delete invalidates the sitemap cache via `invalidateSitemapCache()`.

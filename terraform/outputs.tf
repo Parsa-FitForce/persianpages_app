@@ -39,13 +39,13 @@ output "ecs_service_name" {
 output "deployment_summary" {
   description = "Summary of deployed resources"
   value = {
-    frontend_url      = var.domain_name != "" ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.frontend.domain_name}"
-    api_url           = var.domain_name != "" ? "https://api.${var.domain_name}" : "http://${aws_lb.api.dns_name}"
-    ecr_repository    = aws_ecr_repository.backend.repository_url
-    s3_bucket         = aws_s3_bucket.frontend.id
-    cloudfront_id     = aws_cloudfront_distribution.frontend.id
-    ecs_cluster       = aws_ecs_cluster.main.name
-    ecs_service       = aws_ecs_service.api.name
-    rds_endpoint      = aws_db_instance.main.endpoint
+    frontend_url   = var.domain_name != "" ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.frontend.domain_name}"
+    api_url        = var.domain_name != "" ? "https://api.${var.domain_name}" : "http://${aws_lb.api.dns_name}"
+    ecr_repository = aws_ecr_repository.backend.repository_url
+    s3_bucket      = aws_s3_bucket.frontend.id
+    cloudfront_id  = aws_cloudfront_distribution.frontend.id
+    ecs_cluster    = aws_ecs_cluster.main.name
+    ecs_service    = aws_ecs_service.api.name
+    rds_endpoint   = aws_db_instance.main.endpoint
   }
 }

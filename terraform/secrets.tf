@@ -15,11 +15,11 @@ resource "aws_secretsmanager_secret_version" "app_secrets" {
   secret_id = aws_secretsmanager_secret.app_secrets.id
 
   secret_string = jsonencode({
-    DATABASE_URL         = local.database_url
-    JWT_SECRET           = var.jwt_secret
-    GOOGLE_CLIENT_ID     = var.google_client_id
-    GOOGLE_CLIENT_SECRET = var.google_client_secret
-    TWILIO_ACCOUNT_SID   = var.twilio_account_sid
+    DATABASE_URL          = local.database_url
+    JWT_SECRET            = var.jwt_secret
+    GOOGLE_CLIENT_ID      = var.google_client_id
+    GOOGLE_CLIENT_SECRET  = var.google_client_secret
+    TWILIO_ACCOUNT_SID    = var.twilio_account_sid
     TWILIO_AUTH_TOKEN     = var.twilio_auth_token
     TWILIO_MESSAGING_SID  = var.twilio_messaging_sid
     ANTHROPIC_API_KEY     = var.anthropic_api_key

@@ -16,13 +16,13 @@ resource "aws_db_instance" "main" {
   identifier = "${local.name_prefix}-postgres"
 
   # Engine Configuration
-  engine               = "postgres"
-  engine_version       = "15"
-  instance_class       = var.db_instance_class
-  allocated_storage    = 20
+  engine                = "postgres"
+  engine_version        = "15"
+  instance_class        = var.db_instance_class
+  allocated_storage     = 20
   max_allocated_storage = 100
-  storage_type         = "gp3"
-  storage_encrypted    = true
+  storage_type          = "gp3"
+  storage_encrypted     = true
 
   # Database Configuration
   db_name  = "persianpages"
@@ -45,8 +45,8 @@ resource "aws_db_instance" "main" {
   performance_insights_enabled = false
 
   # Deletion Protection
-  deletion_protection = var.environment == "prod" ? true : false
-  skip_final_snapshot = var.environment != "prod"
+  deletion_protection       = var.environment == "prod" ? true : false
+  skip_final_snapshot       = var.environment != "prod"
   final_snapshot_identifier = var.environment == "prod" ? "${local.name_prefix}-final-snapshot" : null
 
   # Parameter Group
