@@ -161,7 +161,7 @@ Acceptance criteria:
 
 This milestone ships before any legacy schema or data work.
 
-Implementation note (December 17, 2026): the baseline migration, migration-only production entrypoint, production Prisma dependency, Docker context exclusions, CI validation job, bounded dependency security updates, and first-deployment runbook are implemented locally. The baseline applied cleanly to a disposable PostgreSQL 15 database, was a no-op on its second application, matched the Prisma schema exactly, and passed a production-container startup test. The production dependency audit reports zero vulnerabilities; CI now blocks high/critical production advisories. The RDS snapshot, live schema comparison, baseline resolution, row-count reconciliation, and production deployment are intentionally still pending.
+Implementation note (December 17, 2026): the baseline migration, migration-only production entrypoint, production Prisma dependency, Docker context exclusions, CI validation job, bounded dependency security updates, and first-deployment runbook are implemented. The baseline applied cleanly to a disposable PostgreSQL 15 database, was a no-op on its second application, matched the Prisma schema exactly, and passed a production-container startup test. The production dependency audit reports zero vulnerabilities; CI now blocks high/critical production advisories. In production, the encrypted pre-change snapshot reached `available`, the live schema diff was empty, the baseline was marked applied, migration status was current, and aggregate counts remained unchanged at 336 users, 10 categories, 1,511 listings, and 3 phone-verification rows.
 
 Tasks:
 
