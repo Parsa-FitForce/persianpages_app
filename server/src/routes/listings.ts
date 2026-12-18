@@ -1,11 +1,12 @@
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, VerificationStatus } from '@prisma/client';
 import jwt from 'jsonwebtoken';
 import { authenticate, optionalAuth } from '../middleware/auth.js';
 import { normalizePhone, toE164 } from '../utils/phone.js';
 import { generateUniqueSlug } from '../utils/slug.js';
 import { invalidateSitemapCache } from './sitemap.js';
 import {
+  getListingSeoDecision,
   isSeoEligibleBrowseSource,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
@@ -232,19 +233,36 @@ router.get('/:idOrSlug', async (req: Request, res: Response) => {
       return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
     }
 
-    const relatedCandidates = await prisma.listing.findMany({
-      where: {
-        isActive: true,
-        id: { not: listing.id },
-        OR: [
-          { city: listing.city },
-          { categoryId: listing.categoryId },
-        ],
-      },
-      include,
-      orderBy: { updatedAt: 'desc' },
-      take: 30,
-    });
+    const [duplicateCandidates, relatedCandidates] = await Promise.all([
+      prisma.listing.findMany({
+        where: {
+          isActive: true,
+          OR: [
+            ...(listing.placeId ? [{ placeId: listing.placeId }] : []),
+            { address: listing.address, city: listing.city, country: listing.country },
+          ],
+        },
+        include,
+        orderBy: { updatedAt: 'desc' },
+      }),
+      prisma.listing.findMany({
+        where: {
+          isActive: true,
+          id: { not: listing.id },
+          OR: [
+            { city: listing.city },
+            { categoryId: listing.categoryId },
+          ],
+        },
+        include,
+        orderBy: { updatedAt: 'desc' },
+        take: 30,
+      }),
+    ]);
+    const { seoIndexable, canonicalPath } = getListingSeoDecision(
+      listing,
+      duplicateCandidates
+    );
     const relatedListings = selectCanonicalListings(
       relatedCandidates,
       isSeoEligibleBrowseSource
@@ -256,7 +274,12 @@ router.get('/:idOrSlug', async (req: Request, res: Response) => {
       })
       .slice(0, 6);
 
-    res.json({ ...listing, relatedListings });
+    res.json({
+      ...listing,
+      seoIndexable,
+      canonicalPath,
+      relatedListings,
+    });
   } catch (error) {
     console.error('Get listing error:', error);
     res.status(500).json({ error: 'خطا در دریافت کسب‌وکار' });
@@ -315,6 +338,7 @@ router.post('/', authenticate, async (req: Request, res: Response) => {
         longitude: longitude ? parseFloat(longitude) : undefined,
         placeId,
         slug,
+        contentUpdatedAt: new Date(),
       },
       include: {
         category: true,
@@ -368,9 +392,17 @@ router.put('/:id', authenticate, async (req: Request, res: Response) => {
     const normalizedPhone = phone ? (toE164(phone) || phone) : undefined;
 
     // If phone changed, reset phoneVerified
-    let phoneVerified = undefined;
+    let phoneVerified: boolean | undefined;
+    let verificationStatus: VerificationStatus | undefined;
+    let verificationMethod: string | undefined;
+    let lastVerifiedAt: Date | null | undefined;
     if (normalizedPhone !== undefined && normalizePhone(normalizedPhone) !== normalizePhone(existing.phone || '')) {
       phoneVerified = false;
+      if (existing.verificationStatus !== VerificationStatus.RETIRED) {
+        verificationStatus = VerificationStatus.PENDING;
+        verificationMethod = 'phone-pending';
+        lastVerifiedAt = null;
+      }
     }
 
     // If verification token provided, verify and mark phone as verified
@@ -400,6 +432,9 @@ router.put('/:id', authenticate, async (req: Request, res: Response) => {
         }
 
         phoneVerified = true;
+        verificationStatus = VerificationStatus.VERIFIED;
+        verificationMethod = 'phone';
+        lastVerifiedAt = new Date();
       } catch (err) {
         return res.status(400).json({ error: 'توکن تایید منقضی شده یا نامعتبر است' });
       }
@@ -429,6 +464,10 @@ router.put('/:id', authenticate, async (req: Request, res: Response) => {
         photos,
         isActive,
         phoneVerified,
+        verificationStatus,
+        verificationMethod,
+        lastVerifiedAt,
+        contentUpdatedAt: new Date(),
         ...(newSlug && { slug: newSlug }),
         latitude: latitude !== undefined ? (latitude ? parseFloat(latitude) : null) : undefined,
         longitude: longitude !== undefined ? (longitude ? parseFloat(longitude) : null) : undefined,
@@ -529,6 +568,10 @@ router.post('/:id/claim', authenticate, async (req: Request, res: Response) => {
         userId: req.user!.id,
         isClaimed: true,
         claimedAt: new Date(),
+        phoneVerified: true,
+        verificationStatus: VerificationStatus.VERIFIED,
+        verificationMethod: 'phone-claim',
+        lastVerifiedAt: new Date(),
       },
       include: {
         category: true,
@@ -536,6 +579,7 @@ router.post('/:id/claim', authenticate, async (req: Request, res: Response) => {
       },
     });
 
+    invalidateSitemapCache();
     res.json(claimed);
   } catch (error) {
     console.error('Claim listing error:', error);

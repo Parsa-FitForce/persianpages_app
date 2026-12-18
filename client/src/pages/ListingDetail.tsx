@@ -179,7 +179,7 @@ export default function ListingDetail() {
   }
 
   const isOwner = user?.id === listing.userId;
-  const isUnclaimed = !listing.isClaimed && listing.source === 'scraped';
+  const isUnclaimed = !listing.isClaimed && ['scraped', 'legacy'].includes(listing.source);
   const listingCountry = countries.find((country) => country.name === listing.country);
   const listingCity = listingCountry
     ? getCitiesByCountry(listingCountry.code).find((city) => city.name === listing.city)
@@ -195,8 +195,15 @@ export default function ListingDetail() {
       : `/search?category=${listing.category.slug}`;
   const listingTitle = `${listing.title} - ${listing.city}، ${listing.country} | پرشین‌پیجز`;
   const listingDescription = listing.description.slice(0, 160);
-  const isSeoIndexable = Boolean(
+  const externallyVerified = Boolean(
+    listing.verificationStatus === 'VERIFIED'
+      && listing.lastVerifiedAt
+      && Date.now() - new Date(listing.lastVerifiedAt).getTime() >= 0
+      && Date.now() - new Date(listing.lastVerifiedAt).getTime() <= 365 * 24 * 60 * 60 * 1000
+  );
+  const fallbackSeoIndexable = Boolean(
     listing.isActive
+      && listing.verificationStatus !== 'RETIRED'
       && listing.slug
       && listing.title.trim().length >= 3
       && listing.description.trim().length >= MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH
@@ -205,7 +212,7 @@ export default function ListingDetail() {
       && listing.country.trim()
       && listing.phone
       && listing.website
-      && (listing.isClaimed || listing.phoneVerified)
+      && (listing.isClaimed || listing.phoneVerified || externallyVerified)
       && (
         listing.photos.length > 0
         || hasBusinessHours(listing.businessHours)
@@ -213,13 +220,16 @@ export default function ListingDetail() {
         || listing.phoneVerified
       )
   );
+  const isSeoIndexable = listing.seoIndexable ?? fallbackSeoIndexable;
+  const canonicalPath = listing.canonicalPath || `/listing/${listing.slug || id}`;
+  const listingUpdatedAt = listing.contentUpdatedAt || listing.updatedAt;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-10 lg:px-8">
       <Helmet>
         <title>{listingTitle}</title>
         <meta name="description" content={listingDescription} />
-        <link rel="canonical" href={`https://persianpages.com/listing/${listing.slug || id}`} />
+        <link rel="canonical" href={`https://persianpages.com${canonicalPath}`} />
         {!isSeoIndexable ? (
           <meta name="robots" content="noindex, follow" />
         ) : null}
@@ -241,7 +251,7 @@ export default function ListingDetail() {
           {JSON.stringify(getBreadcrumbSchema([
             { name: 'پرشین‌پیجز', url: '/' },
             { name: listing.category.nameFa, url: `/search?category=${listing.category.slug}` },
-            { name: listing.title, url: `/listing/${listing.slug || listing.id}` },
+            { name: listing.title, url: canonicalPath },
           ]))}
         </script>
       </Helmet>
@@ -324,7 +334,7 @@ export default function ListingDetail() {
           <section className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
             <div><span className="block text-xs text-slate-500">منبع اطلاعات</span><strong className="mt-1 block text-sm text-ink">{listing.isClaimed ? 'مالک کسب‌وکار' : 'منابع عمومی'}</strong></div>
             <div><span className="block text-xs text-slate-500">وضعیت تماس</span><strong className="mt-1 block text-sm text-ink">{listing.phoneVerified ? 'شماره تأیید شده' : 'پیش از مراجعه بررسی شود'}</strong></div>
-            <div><span className="block text-xs text-slate-500">آخرین به‌روزرسانی</span><time className="mt-1 block text-sm font-bold text-ink" dateTime={listing.updatedAt}>{new Date(listing.updatedAt).toLocaleDateString('fa-IR')}</time></div>
+            <div><span className="block text-xs text-slate-500">آخرین به‌روزرسانی</span><time className="mt-1 block text-sm font-bold text-ink" dateTime={listingUpdatedAt}>{new Date(listingUpdatedAt).toLocaleDateString('fa-IR')}</time></div>
           </section>
 
           {/* Map */}

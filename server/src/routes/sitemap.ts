@@ -185,6 +185,9 @@ async function getListingSitemapUrls(): Promise<SitemapUrl[]> {
       isActive: true,
       isClaimed: true,
       phoneVerified: true,
+      verificationStatus: true,
+      lastVerifiedAt: true,
+      contentUpdatedAt: true,
       source: true,
       updatedAt: true,
     },
@@ -193,7 +196,7 @@ async function getListingSitemapUrls(): Promise<SitemapUrl[]> {
 
   return selectCanonicalListings(listings).map((listing) => ({
     loc: `${SITE_URL}/listing/${listing.slug || listing.id}`,
-    lastmod: listing.updatedAt,
+    lastmod: listing.contentUpdatedAt || listing.updatedAt,
   }));
 }
 
@@ -216,6 +219,9 @@ async function getBrowseSitemapUrls(): Promise<SitemapUrl[]> {
       isActive: true,
       isClaimed: true,
       phoneVerified: true,
+      verificationStatus: true,
+      lastVerifiedAt: true,
+      contentUpdatedAt: true,
       source: true,
       updatedAt: true,
       category: { select: { slug: true } },
@@ -244,21 +250,22 @@ async function getBrowseSitemapUrls(): Promise<SitemapUrl[]> {
   for (const listing of canonicalListings) {
     const countryCode = countryCodeFromFa(listing.country);
     const citySlug = citySlugFromFa(listing.city);
+    const contentDate = listing.contentUpdatedAt || listing.updatedAt;
     if (!countryCode) continue;
 
-    addPage(countryPages, countryCode, listing.updatedAt);
+    addPage(countryPages, countryCode, contentDate);
     addPage(
       countryCategoryPages,
       `${countryCode}|${listing.category.slug}`,
-      listing.updatedAt
+      contentDate
     );
 
     if (!citySlug) continue;
-    addPage(cityPages, `${countryCode}|${citySlug}`, listing.updatedAt);
+    addPage(cityPages, `${countryCode}|${citySlug}`, contentDate);
     addPage(
       cityCategoryPages,
       `${countryCode}|${citySlug}|${listing.category.slug}`,
-      listing.updatedAt
+      contentDate
     );
   }
 

@@ -1,6 +1,6 @@
 # PersianPages Historical SEO Recovery Strategy
 
-Status: approved direction, implementation pending
+Status: approved direction, implementation in progress
 Recorded: December 15, 2026
 
 Detailed execution plan: [seo-recovery-implementation-plan.md](seo-recovery-implementation-plan.md)
@@ -97,8 +97,8 @@ The raw SQL also contains user records, contact data, password material, and vis
 
 Add explicit migration fields rather than encoding historical information in free text:
 
-- `legacyId` with a unique index.
-- `legacySource`, set to `persianpages-v1`.
+- A source-scoped legacy ID with a composite unique index.
+- `legacySource`, identifying the originating site and recovery corpus.
 - `legacyCategoryId` and legacy category label.
 - Original creation/update dates where useful.
 - A current verification state and `lastVerifiedAt` timestamp.

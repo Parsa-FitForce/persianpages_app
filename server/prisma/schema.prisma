@@ -7,6 +7,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  STALE
+  RETIRED
+}
+
+enum LegacyRouteDisposition {
+  PENDING
+  REDIRECT
+  GONE
+}
+
 model User {
   id        String    @id @default(cuid())
   email     String    @unique
@@ -39,6 +53,7 @@ model Listing {
   id            String   @id @default(cuid())
   slug          String?  @unique
   title         String
+  titleEn       String?
   description   String
   phone         String?
   address       String
@@ -55,9 +70,20 @@ model Listing {
   photoAttributions Json?
   phoneVerified     Boolean  @default(false)
   isActive      Boolean  @default(true)
-  source        String   @default("user") // "user" or "scraped"
+  source        String   @default("user") // "user", "scraped", or "legacy"
   isClaimed     Boolean  @default(true)
   claimedAt     DateTime?
+  legacySource        String?
+  legacyRecordId      Int?
+  legacyCategoryId    Int?
+  legacyCategoryLabel String?
+  legacyAddedAt       DateTime?
+  legacyUpdatedAt     DateTime?
+  verificationStatus  VerificationStatus @default(UNVERIFIED)
+  verificationMethod  String?
+  lastVerifiedAt      DateTime?
+  contentUpdatedAt    DateTime?
+  importBatchId       String?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -67,11 +93,39 @@ model Listing {
   categoryId String
   category   Category @relation(fields: [categoryId], references: [id])
 
+  legacyRoutes LegacyRoute[]
+
   @@index([title])
   @@index([city])
   @@index([country])
   @@index([categoryId])
   @@index([isClaimed])
+  @@unique([legacySource, legacyRecordId])
+  @@index([legacySource])
+  @@index([verificationStatus])
+  @@index([importBatchId])
+}
+
+model LegacyRoute {
+  id              String                 @id @default(cuid())
+  key             String                 @unique
+  source          String
+  kind            String
+  legacyListingId Int?
+  targetListingId String?
+  targetPath      String?
+  disposition     LegacyRouteDisposition @default(PENDING)
+  importBatchId   String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  targetListing Listing? @relation(fields: [targetListingId], references: [id], onDelete: SetNull)
+
+  @@unique([source, legacyListingId])
+  @@index([targetListingId])
+  @@index([disposition])
+  @@index([importBatchId])
+  @@index([source, kind])
 }
 
 model PhoneVerification {

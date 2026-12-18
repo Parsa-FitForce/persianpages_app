@@ -15,10 +15,13 @@ export interface Category {
   slug: string;
 }
 
+export type VerificationStatus = 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'STALE' | 'RETIRED';
+
 export interface Listing {
   id: string;
   slug?: string;
   title: string;
+  titleEn?: string;
   description: string;
   phone?: string;
   address: string;
@@ -45,6 +48,19 @@ export interface Listing {
   source: string;
   isClaimed: boolean;
   claimedAt?: string;
+  legacySource?: string;
+  legacyRecordId?: number;
+  legacyCategoryId?: number;
+  legacyCategoryLabel?: string;
+  legacyAddedAt?: string;
+  legacyUpdatedAt?: string;
+  verificationStatus?: VerificationStatus;
+  verificationMethod?: string;
+  lastVerifiedAt?: string;
+  contentUpdatedAt?: string;
+  importBatchId?: string;
+  seoIndexable?: boolean;
+  canonicalPath?: string;
   createdAt: string;
   updatedAt: string;
   userId?: string;

@@ -1,9 +1,8 @@
 import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import {
-  findCanonicalListing,
+  getListingSeoDecision,
   isSeoEligibleBrowseSource,
-  isSeoEligibleListing,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
 } from '../utils/seo.js';
@@ -382,6 +381,9 @@ type IndexableBrowseListing = BrowseListing & {
   isActive: boolean;
   isClaimed: boolean;
   phoneVerified: boolean;
+  verificationStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'STALE' | 'RETIRED';
+  lastVerifiedAt: Date | null;
+  contentUpdatedAt: Date | null;
   source: string;
   updatedAt: Date;
   category: { nameFa: string; slug: string };
@@ -416,6 +418,9 @@ async function getAllIndexableBrowseListings(): Promise<IndexableBrowseListing[]
       isActive: true,
       isClaimed: true,
       phoneVerified: true,
+      verificationStatus: true,
+      lastVerifiedAt: true,
+      contentUpdatedAt: true,
       source: true,
       updatedAt: true,
       category: { select: { nameFa: true, slug: true } },
@@ -606,6 +611,7 @@ function renderListingBody(opts: {
     businessHours: unknown;
     isClaimed: boolean;
     phoneVerified: boolean;
+    contentUpdatedAt: Date | null;
     updatedAt: Date;
     category: { nameFa: string; slug: string };
   };
@@ -638,7 +644,7 @@ function renderListingBody(opts: {
   ].filter(Boolean);
   parts.push(`<section><h2>اطلاعات صفحه</h2><p>در این صفحه می‌توانید اطلاعات تماس، آدرس، وب‌سایت، دسته‌بندی و جزئیات ${esc(listing.title)} را در پرشین‌پیجز ببینید.</p>${
     qualitySignals.length > 0 ? `<ul>${qualitySignals.map((signal) => `<li>${esc(signal)}</li>`).join('')}</ul>` : ''
-  }<p>آخرین به‌روزرسانی: ${esc(listing.updatedAt.toISOString().split('T')[0])}</p></section>`);
+  }<p>آخرین به‌روزرسانی: ${esc((listing.contentUpdatedAt || listing.updatedAt).toISOString().split('T')[0])}</p></section>`);
 
   const contactBits: string[] = [];
   contactBits.push(`<address><p>${esc(listing.address)}</p><p>${esc(listing.city)}، ${esc(listing.country)}</p></address>`);
@@ -704,6 +710,9 @@ router.get('/home', async (_req: Request, res: Response) => {
         isActive: true,
         isClaimed: true,
         phoneVerified: true,
+        verificationStatus: true,
+        lastVerifiedAt: true,
+        contentUpdatedAt: true,
         source: true,
         updatedAt: true,
         category: { select: { nameFa: true, slug: true } },
@@ -1184,11 +1193,8 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         },
         include: { category: true },
       });
-      const canonicalListing = findCanonicalListing(listing, duplicateCandidates);
-      const isIndexable = isSeoEligibleListing(listing)
-        && canonicalListing?.id === listing.id;
-      const canonicalTarget = canonicalListing || listing;
-      const url = `${SITE_URL}/listing/${canonicalTarget.slug || canonicalTarget.id}`;
+      const seoDecision = getListingSeoDecision(listing, duplicateCandidates);
+      const url = `${SITE_URL}${seoDecision.canonicalPath}`;
       const image = listing.photos.length > 0 ? listing.photos[0] : DEFAULT_IMAGE;
       const description = listing.description
         ? listing.description.substring(0, 160)
@@ -1256,7 +1262,7 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         image,
         url,
         type: 'LocalBusiness',
-        noindex: !isIndexable,
+        noindex: !seoDecision.seoIndexable,
         bodyHtml,
         jsonLd: [
           localBusinessJsonLd(listing),

@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation started; Milestones 0 and 1 in progress
+Status: implementation in progress; Milestones 0 and 1 complete, Milestone 2 verified locally
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -69,8 +69,8 @@ Add the following nullable or defaulted fields to `Listing`:
 | Field | Purpose |
 | --- | --- |
 | `titleEn String?` | Preserve an English business name without replacing the Farsi display name. |
-| `legacySource String?` | Provenance such as `persianpages-v1`. |
-| `legacyRecordId Int? @unique` | Original listing ID for straightforward lookup and auditing. Merged records are handled by `LegacyRoute`, not duplicate source IDs. |
+| `legacySource String?` | Originating site, such as `persianpages.com`; the separate `importBatchId` identifies a recovery run. |
+| `legacyRecordId Int?` | Original listing ID for lookup and auditing. It is unique together with `legacySource`, because the recovered database served both PersianPages and IranList and their numeric ID spaces can overlap. |
 | `legacyCategoryId Int?` | Original category ID. |
 | `legacyCategoryLabel String?` | Specific original Farsi category label. |
 | `legacyAddedAt DateTime?` | Historical creation date. |
@@ -99,7 +99,7 @@ model LegacyRoute {
   key               String                 @unique
   source            String
   kind              String
-  legacyListingId   Int?                   @unique
+  legacyListingId   Int?
   targetListingId   String?
   targetPath        String?
   disposition       LegacyRouteDisposition @default(PENDING)
@@ -109,18 +109,21 @@ model LegacyRoute {
 
   targetListing Listing? @relation(fields: [targetListingId], references: [id], onDelete: SetNull)
 
+  @@unique([source, legacyListingId])
   @@index([targetListingId])
   @@index([disposition])
+  @@index([importBatchId])
+  @@index([source, kind])
 }
 ```
 
 Example keys:
 
 ```text
-listing:1022601
-alias:faragir
-country:US
-country:WORLD
+persianpages.com:listing:1022601
+persianpages.com:alias:faragir
+persianpages.com:country:US
+persianpages.com:country:WORLD
 ```
 
 This supports multiple historical IDs or aliases pointing to one canonical listing, explicit 410 decisions, slug changes, and future merges.
@@ -188,17 +191,19 @@ Rollback:
 
 ### Milestone 2: Add provenance, verification, and route schema
 
+Implementation note (December 17, 2026): the additive schema, migration, server-owned trust policy, detail-API canonical fields, source-scoped legacy uniqueness, and aggregate-only operator report are implemented. The migration built a fresh PostgreSQL 15 database, was a no-op on a second application, and had no schema drift. A production-shaped test retained the same row count and non-sensitive row fingerprint, assigned `UNVERIFIED` safely, and accepted the same numeric legacy ID for `persianpages.com` and `iranlist.com`. API, crawler metadata, and sitemap integration checks agreed for canonical, duplicate, externally verified, and retired synthetic listings. Production rollout remains pending.
+
 Tasks:
 
 - Add `VerificationStatus`, the new `Listing` fields, and `LegacyRoute` through an additive Prisma migration.
 - Add indexes for legacy lookup, verification queues, import batches, and route disposition.
 - Update API serialization and TypeScript types.
 - Update SEO eligibility tests for claimed, phone-verified, externally verified, stale, retired, and unverified listings.
-- Add an admin-only report command that summarizes counts by verification state and import batch without printing contact data.
+- Add an operator-only report command that summarizes counts by verification state and import batch without printing contact data.
 
 Acceptance criteria:
 
-- Existing 1,493 production listings retain their current behavior.
+- Existing 1,511 stored production listings (1,493 currently active/public) retain their current behavior.
 - Existing indexability inventory is unchanged.
 - New fields have safe defaults and do not require backfilling private data.
 

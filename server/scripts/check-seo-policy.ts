@@ -1,4 +1,6 @@
 import {
+  EXTERNAL_VERIFICATION_MAX_AGE_MS,
+  getListingSeoDecision,
   isSeoEligibleListing,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
@@ -28,6 +30,8 @@ function listing(overrides: Partial<TestListing> = {}): TestListing {
     isActive: true,
     isClaimed: false,
     phoneVerified: false,
+    verificationStatus: 'UNVERIFIED',
+    lastVerifiedAt: null,
     source: 'scraped',
     updatedAt: new Date('2026-01-01T00:00:00Z'),
     ...overrides,
@@ -44,6 +48,39 @@ assert(MIN_INDEXABLE_BROWSE_LISTINGS >= 25, 'Browse pages must concentrate index
 assert(!isSeoEligibleListing(listing()), 'Unclaimed imported listings must not create standalone indexable pages.');
 assert(isSeoEligibleListing(listing({ isClaimed: true })), 'Claimed rich listings should be indexable.');
 assert(isSeoEligibleListing(listing({ phoneVerified: true })), 'Phone-verified rich listings should be indexable.');
+assert(
+  isSeoEligibleListing(listing({
+    verificationStatus: 'VERIFIED',
+    lastVerifiedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+  })),
+  'Recently externally verified rich listings should be indexable.'
+);
+assert(
+  !isSeoEligibleListing(listing({
+    verificationStatus: 'VERIFIED',
+    lastVerifiedAt: new Date(Date.now() - EXTERNAL_VERIFICATION_MAX_AGE_MS - 1000),
+  })),
+  'Expired external verification must not remain indexable.'
+);
+assert(
+  !isSeoEligibleListing(listing({
+    verificationStatus: 'VERIFIED',
+    lastVerifiedAt: new Date(Date.now() + 60 * 1000),
+  })),
+  'Future-dated verification must fail closed.'
+);
+assert(
+  !isSeoEligibleListing(listing({ verificationStatus: 'STALE' })),
+  'Stale listings must not be indexable.'
+);
+assert(
+  !isSeoEligibleListing(listing({ verificationStatus: 'RETIRED', isClaimed: true, phoneVerified: true })),
+  'Retired listings must fail closed even when older trust flags remain set.'
+);
+assert(
+  !isSeoEligibleListing(listing({ verificationStatus: 'UNVERIFIED' })),
+  'Unverified imported listings must not be indexable.'
+);
 assert(!isSeoEligibleListing(listing({ description: 'too short' })), 'Thin listing descriptions must not be indexable.');
 assert(!isSeoEligibleListing(listing({ website: null })), 'Listings without a website must not be indexable.');
 assert(!isSeoEligibleListing(listing({ phone: null })), 'Listings without a phone must not be indexable.');
@@ -72,6 +109,36 @@ const canonical = selectCanonicalListings([weakerDuplicate, strongerDuplicate]);
 
 assert(canonical.length === 1, 'Duplicate listings should collapse to one canonical listing.');
 assert(canonical[0]?.id === 'stronger', 'The richer duplicate should win canonical selection.');
+const weakerSeoDecision = getListingSeoDecision(weakerDuplicate, [weakerDuplicate, strongerDuplicate]);
+assert(!weakerSeoDecision.seoIndexable, 'A weaker duplicate must not be independently indexable.');
+assert(
+  weakerSeoDecision.canonicalPath === '/listing/stronger-duplicate',
+  'API and crawler metadata must share the stronger duplicate canonical path.'
+);
+
+const olderContentImportedLater = listing({
+  id: 'older-content',
+  slug: 'older-content',
+  isClaimed: true,
+  contentUpdatedAt: new Date('2017-01-01T00:00:00Z'),
+  updatedAt: new Date('2026-12-17T00:00:00Z'),
+});
+const newerContentImportedEarlier = listing({
+  id: 'newer-content',
+  slug: 'newer-content',
+  isClaimed: true,
+  contentUpdatedAt: new Date('2025-01-01T00:00:00Z'),
+  updatedAt: new Date('2026-12-16T00:00:00Z'),
+});
+const contentDateCanonical = selectCanonicalListings([
+  olderContentImportedLater,
+  newerContentImportedEarlier,
+]);
+
+assert(
+  contentDateCanonical[0]?.id === 'newer-content',
+  'Import time must not make historically older content win canonical selection.'
+);
 
 const restaurantBrowseContent = buildBrowsePageContent({
   countryName: 'آمریکا',
