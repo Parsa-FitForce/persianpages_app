@@ -12,6 +12,7 @@ import {
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { buildBrowsePageContent } from '../utils/browseContent.js';
+import { canReadListing } from '../utils/listingVisibility.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -208,8 +209,10 @@ router.get('/featured', async (req: Request, res: Response) => {
   }
 });
 
-// Get single listing (by slug or id)
-router.get('/:idOrSlug', async (req: Request, res: Response) => {
+// Get a public listing by slug or ID. An authenticated owner may still load
+// their own inactive listing in the edit form; unowned staged imports stay
+// completely private until an explicit review activates them.
+router.get('/:idOrSlug', optionalAuth, async (req: Request, res: Response) => {
   try {
     const param = req.params.idOrSlug;
     const include = {
@@ -231,6 +234,10 @@ router.get('/:idOrSlug', async (req: Request, res: Response) => {
     }
 
     if (!listing) {
+      return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
+    }
+
+    if (!canReadListing(listing, req.user?.id)) {
       return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
     }
 
@@ -520,6 +527,10 @@ router.post('/:id/claim', authenticate, async (req: Request, res: Response) => {
     });
 
     if (!listing) {
+      return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
+    }
+
+    if (!listing.isActive) {
       return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
     }
 

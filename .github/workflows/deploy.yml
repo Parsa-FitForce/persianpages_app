@@ -87,6 +87,8 @@ jobs:
 
       - name: Test legacy recovery tools with synthetic data
         working-directory: server
+        env:
+          LEGACY_IMPORT_INTEGRATION_TEST_DATABASE: '1'
         run: npm run legacy:test
 
       - name: Verify server/client location parity

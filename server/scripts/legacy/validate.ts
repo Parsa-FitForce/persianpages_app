@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { assertSafeReport, expectedCountsMatch } from './report.js';
 import {
+  DEFAULT_IMPORT_BATCH,
   EXCLUDED_LEGACY_COUNTRY_CODES,
   EXPECTED_LEGACY_COUNTS,
+  LEGACY_SOURCE,
   MODERN_CATEGORY_SLUGS,
   type LegacyExpectedCounts,
   type LegacyManifest,
@@ -45,6 +47,18 @@ const LISTING_KEYS = [
   'slugCandidate', 'images',
 ] as const;
 
+const SHA256_PATTERN = /^[a-f0-9]{64}$/;
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,99}$/;
+
+function assertNullableIsoDate(value: unknown, label: string): void {
+  if (value == null) return;
+  if (typeof value !== 'string') throw new Error(`${label} must be an ISO date or null`);
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime()) || date.toISOString() !== value) {
+    throw new Error(`${label} must be a canonical ISO date`);
+  }
+}
+
 export function validateManifest(
   manifest: LegacyManifest,
   options: { strictExpectedCounts?: boolean; expected?: LegacyExpectedCounts } = {},
@@ -58,8 +72,15 @@ export function validateManifest(
   assertExactKeys(manifest.selection, ['status', 'excludedCountryCodes'], 'Manifest selection');
   assertExactKeys(manifest.counts, COUNT_KEYS, 'Manifest counts');
   if (manifest.schemaVersion !== 2) throw new Error('Unsupported legacy manifest schema');
+  if (manifest.source.site !== LEGACY_SOURCE) throw new Error('Unexpected legacy source site');
   if (!manifest.batchId || !manifest.source.dumpSha256 || !manifest.source.sitemapSha256) {
     throw new Error('Legacy manifest is missing source provenance');
+  }
+  if (
+    !SHA256_PATTERN.test(manifest.source.dumpSha256)
+    || !SHA256_PATTERN.test(manifest.source.sitemapSha256)
+  ) {
+    throw new Error('Legacy manifest source hashes are invalid');
   }
   if (
     manifest.selection.status !== 'approved'
@@ -69,6 +90,11 @@ export function validateManifest(
   }
   if (manifest.listings.length !== manifest.counts.selectedListings) {
     throw new Error('Selected listing count does not match manifest rows');
+  }
+  for (const key of COUNT_KEYS) {
+    if (!Number.isSafeInteger(manifest.counts[key]) || manifest.counts[key] < 0) {
+      throw new Error(`Manifest count ${key} must be a non-negative integer`);
+    }
   }
   if (
     manifest.counts.sourceApprovedListings
@@ -88,6 +114,7 @@ export function validateManifest(
 
   const ids = new Set<number>();
   const slugs = new Set<string>();
+  const imageKeys = new Set<string>();
   for (const listing of manifest.listings) {
     assertExactKeys(listing, LISTING_KEYS, `Listing ${listing.legacyRecordId}`);
     assertExactKeys(listing.country, ['code', 'slug', 'nameEn', 'nameFa'], `Listing ${listing.legacyRecordId} country`);
@@ -109,6 +136,14 @@ export function validateManifest(
     if (ids.has(listing.legacyRecordId)) {
       throw new Error(`Duplicate approved legacy ID ${listing.legacyRecordId}`);
     }
+    if (
+      listing.legacySource !== LEGACY_SOURCE
+      || listing.status !== 'approved'
+      || !Number.isSafeInteger(listing.legacyRecordId)
+      || listing.legacyRecordId <= 0
+    ) {
+      throw new Error('Listing provenance is invalid');
+    }
     ids.add(listing.legacyRecordId);
     if (manifest.selection.excludedCountryCodes.includes(listing.country.code)) {
       throw new Error(`Listing ${listing.legacyRecordId} belongs to an excluded country`);
@@ -116,13 +151,41 @@ export function validateManifest(
     if (!MODERN_CATEGORY_SLUGS.includes(listing.primaryCategory.modernCategorySlug)) {
       throw new Error(`Listing ${listing.legacyRecordId} has an invalid modern category mapping`);
     }
-    if (!listing.title || !listing.country.code || !listing.city.slug || !listing.primaryCategory.nameFa) {
+    if (
+      typeof listing.title !== 'string'
+      || !listing.title
+      || !listing.country.code
+      || !listing.city.slug
+      || listing.city.countryCode !== listing.country.code
+      || !listing.primaryCategory.nameFa
+    ) {
       throw new Error(`Listing ${listing.legacyRecordId} is missing a deterministic required field`);
     }
-    if (!listing.slugCandidate || slugs.has(listing.slugCandidate)) {
+    if (!SLUG_PATTERN.test(listing.slugCandidate) || slugs.has(listing.slugCandidate)) {
       throw new Error(`Listing ${listing.legacyRecordId} has a missing or duplicate slug candidate`);
     }
     slugs.add(listing.slugCandidate);
+    if (
+      listing.latitude != null
+      && (typeof listing.latitude !== 'number'
+        || !Number.isFinite(listing.latitude)
+        || listing.latitude < -90
+        || listing.latitude > 90)
+    ) {
+      throw new Error(`Listing ${listing.legacyRecordId} has an invalid latitude`);
+    }
+    if (
+      listing.longitude != null
+      && (typeof listing.longitude !== 'number'
+        || !Number.isFinite(listing.longitude)
+        || listing.longitude < -180
+        || listing.longitude > 180)
+    ) {
+      throw new Error(`Listing ${listing.legacyRecordId} has an invalid longitude`);
+    }
+    assertNullableIsoDate(listing.legacyAddedAt, `Listing ${listing.legacyRecordId} added date`);
+    assertNullableIsoDate(listing.legacyUpdatedAt, `Listing ${listing.legacyRecordId} updated date`);
+    assertNullableIsoDate(listing.contentUpdatedAt, `Listing ${listing.legacyRecordId} content date`);
     for (const image of listing.images) {
       assertExactKeys(
         image,
@@ -130,9 +193,28 @@ export function validateManifest(
         `Listing ${listing.legacyRecordId} image`,
       );
       const prefix = `uploads/legacy/${listing.legacyRecordId}/`;
-      if (!image.storageKey.startsWith(prefix) || !image.storageKey.endsWith(`${image.sha256}.webp`)) {
+      if (
+        !SHA256_PATTERN.test(image.sourceSha256)
+        || !SHA256_PATTERN.test(image.sha256)
+        || image.storageKey !== `${prefix}${image.sha256}.webp`
+        || imageKeys.has(image.storageKey)
+        || !Number.isSafeInteger(image.sequence)
+        || image.sequence < 0
+        || !Number.isSafeInteger(image.width)
+        || image.width <= 0
+        || image.width > 1600
+        || !Number.isSafeInteger(image.height)
+        || image.height <= 0
+        || image.height > 1600
+        || !Number.isSafeInteger(image.bytes)
+        || image.bytes <= 0
+        || image.bytes > 2 * 1024 * 1024
+        || !['logo', 'photo'].includes(image.role)
+        || image.format !== 'webp'
+      ) {
         throw new Error(`Listing ${listing.legacyRecordId} has an invalid deterministic image key`);
       }
+      imageKeys.add(image.storageKey);
     }
   }
 
@@ -183,6 +265,9 @@ export function validateManifest(
       .filter(([key, value]) => manifest.counts[key as keyof LegacyExpectedCounts] !== value)
       .map(([key, value]) => `${key}: expected ${value}, received ${manifest.counts[key as keyof LegacyExpectedCounts]}`);
     throw new Error(`Legacy validation count mismatch: ${mismatches.join('; ')}`);
+  }
+  if (options.strictExpectedCounts !== false && manifest.batchId !== DEFAULT_IMPORT_BATCH) {
+    throw new Error('Legacy manifest batch ID is not the reviewed production batch');
   }
 
   const serialized = `${JSON.stringify(manifest, null, 2)}\n`;

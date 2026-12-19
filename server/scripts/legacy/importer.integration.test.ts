@@ -1,0 +1,271 @@
+import assert from 'node:assert/strict';
+import { access, mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { PrismaClient } from '@prisma/client';
+import test from 'node:test';
+import { canReadListing } from '../../src/utils/listingVisibility.js';
+import { extractLegacyData } from './extract.js';
+import {
+  LocalLegacyImageStore,
+  applyImportPlan,
+  buildImportPlan,
+  disableImportBatch,
+  reportImportBatch,
+  summarizeImportPlan,
+} from './importer.js';
+
+const fixtureDirectory = path.resolve(process.cwd(), 'scripts/legacy/fixtures');
+const batchId = 'synthetic-import-integration';
+const blockerId = 'legacy-import-test-slug-blocker';
+
+function assertDisposableDatabase(): void {
+  const value = process.env.DATABASE_URL;
+  if (!value) throw new Error('DATABASE_URL is required for the importer integration test');
+  const url = new URL(value);
+  if (!['localhost', '127.0.0.1', '::1'].includes(url.hostname)) {
+    throw new Error('Importer integration tests require a localhost database');
+  }
+  const database = url.pathname.replace(/^\//, '');
+  if (!['persianpages_ci', 'persianpages_import_test'].includes(database)) {
+    throw new Error('Importer integration tests require an allowlisted disposable database');
+  }
+}
+
+test('diaspora importer is staged, idempotent, protected, and reversible', {
+  skip: process.env.LEGACY_IMPORT_INTEGRATION_TEST_DATABASE !== '1',
+  timeout: 120_000,
+}, async () => {
+  assertDisposableDatabase();
+  const temp = await mkdtemp(path.join(os.tmpdir(), 'persianpages-import-test-'));
+  const prisma = new PrismaClient();
+  let createdCategoryId: string | null = null;
+  try {
+    await prisma.legacyRoute.deleteMany({ where: { importBatchId: batchId } });
+    await prisma.listing.deleteMany({ where: { importBatchId: batchId } });
+    await prisma.listing.deleteMany({ where: { id: blockerId } });
+
+    const existingCategory = await prisma.category.findUnique({ where: { slug: 'restaurant' } });
+    const category = existingCategory || await prisma.category.create({
+      data: {
+        name: 'Importer Test Restaurant',
+        nameFa: 'رستوران آزمایشی',
+        icon: 'test',
+        slug: 'restaurant',
+      },
+    });
+    if (!existingCategory) createdCategoryId = category.id;
+
+    const extractionRoot = path.join(temp, 'extraction');
+    const imageDirectory = path.join(extractionRoot, 'images');
+    const extraction = await extractLegacyData({
+      dumpPath: path.join(fixtureDirectory, 'synthetic.sql.fixture'),
+      sitemapPath: path.join(fixtureDirectory, 'synthetic-sitemap.xml'),
+      manifestPath: path.join(extractionRoot, 'manifest.json'),
+      reportPath: path.join(extractionRoot, 'report.json'),
+      imageDirectory,
+      batchId,
+      strictExpectedCounts: false,
+    });
+    assert.equal(extraction.manifest.listings.length, 2);
+    assert.equal(extraction.manifest.listings.some(({ country }) => country.code === 'IR'), false);
+
+    const blockedSlug = extraction.manifest.listings[0].slugCandidate;
+    const blocker = await prisma.listing.create({
+      data: {
+        id: blockerId,
+        slug: blockedSlug,
+        title: 'Synthetic slug blocker',
+        description: 'Synthetic integration fixture',
+        address: 'Synthetic address',
+        city: 'Synthetic city',
+        country: 'Synthetic country',
+        photos: [],
+        source: 'test',
+        categoryId: category.id,
+      },
+    });
+
+    const uploadRoot = path.join(temp, 'uploads');
+    const imageStore = new LocalLegacyImageStore(uploadRoot);
+    const initialPlan = await buildImportPlan({
+      prisma,
+      manifest: extraction.manifest,
+      manifestSha256: extraction.manifestSha256,
+      imageDirectory,
+      imageStore,
+      strictExpectedCounts: false,
+    });
+    const dryRun = summarizeImportPlan(initialPlan, 'dry-run', false);
+    assert.deepEqual(dryRun.listings, {
+      total: 2,
+      create: 2,
+      update: 0,
+      unchanged: 0,
+      protected: 0,
+    });
+    assert.deepEqual(dryRun.routes, {
+      total: 4,
+      create: 4,
+      update: 0,
+      unchanged: 0,
+      protected: 0,
+      listing: 2,
+      alias: 1,
+      country: 1,
+    });
+    assert.deepEqual(dryRun.images, { total: 1, upload: 1, existing: 0 });
+    assert.equal(await prisma.listing.count({ where: { importBatchId: batchId } }), 0);
+    assert.match(initialPlan.listings[0].slug, /-legacy-101$/);
+
+    const firstApply = await applyImportPlan({
+      prisma,
+      plan: initialPlan,
+      manifest: extraction.manifest,
+      imageDirectory,
+      imageStore,
+      mode: 'apply',
+      strictExpectedCounts: false,
+    });
+    assert.equal(firstApply.before.listings.create, 2);
+    assert.equal(firstApply.before.routes.create, 4);
+    assert.equal(firstApply.before.images.upload, 1);
+    assert.equal(firstApply.after.listings.unchanged, 2);
+    assert.equal(firstApply.after.routes.unchanged, 4);
+    assert.equal(firstApply.after.images.existing, 1);
+    assert.deepEqual(firstApply.listingOutcomes, [
+      { legacyRecordId: 101, outcome: 'create' },
+      { legacyRecordId: 103, outcome: 'create' },
+    ]);
+
+    const imported = await prisma.listing.findMany({
+      where: { importBatchId: batchId },
+      orderBy: { legacyRecordId: 'asc' },
+    });
+    assert.equal(imported.length, 2);
+    imported.forEach((listing) => {
+      assert.equal(listing.isActive, false);
+      assert.equal(listing.isClaimed, false);
+      assert.equal(listing.phoneVerified, false);
+      assert.equal(listing.verificationStatus, 'UNVERIFIED');
+      assert.equal(listing.userId, null);
+      assert.equal(listing.source, 'legacy');
+      assert.equal(canReadListing(listing), false);
+    });
+    assert.equal(canReadListing({ isActive: true, userId: null }), true);
+    assert.equal(canReadListing({ isActive: false, userId: 'owner' }, 'owner'), true);
+    assert.deepEqual(imported.map(({ legacyRecordId }) => legacyRecordId), [101, 103]);
+    assert.equal(imported.some(({ legacyRecordId }) => legacyRecordId === 104), false);
+    assert.equal(imported.reduce((total, listing) => total + listing.photos.length, 0), 1);
+    const image = extraction.manifest.listings[0].images[0];
+    await access(path.join(uploadRoot, 'legacy', '101', `${image.sha256}.webp`));
+
+    const routes = await prisma.legacyRoute.findMany({
+      where: { importBatchId: batchId },
+      orderBy: { key: 'asc' },
+    });
+    assert.equal(routes.length, 4);
+    assert.deepEqual(
+      routes.reduce<Record<string, number>>((counts, route) => {
+        counts[route.kind] = (counts[route.kind] || 0) + 1;
+        return counts;
+      }, {}),
+      { alias: 1, country: 1, listing: 2 },
+    );
+    assert.equal(routes.every(({ disposition }) => disposition === 'PENDING'), true);
+    assert.equal((await prisma.listing.findUniqueOrThrow({ where: { id: blocker.id } })).title, blocker.title);
+
+    const timestampsBeforeRerun = {
+      listings: imported.map(({ id, updatedAt }) => [id, updatedAt.toISOString()]),
+      routes: routes.map(({ id, updatedAt }) => [id, updatedAt.toISOString()]),
+    };
+    const rerunPlan = await buildImportPlan({
+      prisma,
+      manifest: extraction.manifest,
+      manifestSha256: extraction.manifestSha256,
+      imageDirectory,
+      imageStore,
+      strictExpectedCounts: false,
+    });
+    assert.equal(rerunPlan.listings.every(({ action }) => action === 'unchanged'), true);
+    assert.equal(rerunPlan.routes.every(({ action }) => action === 'unchanged'), true);
+    assert.equal(rerunPlan.imageActions.every(({ action }) => action === 'existing'), true);
+    const secondApply = await applyImportPlan({
+      prisma,
+      plan: rerunPlan,
+      manifest: extraction.manifest,
+      imageDirectory,
+      imageStore,
+      mode: 'resume',
+      strictExpectedCounts: false,
+    });
+    assert.equal(secondApply.before.listings.unchanged, 2);
+    assert.equal(secondApply.before.routes.unchanged, 4);
+    assert.equal(secondApply.before.images.existing, 1);
+    assert.deepEqual(
+      (await prisma.listing.findMany({
+        where: { importBatchId: batchId },
+        orderBy: { legacyRecordId: 'asc' },
+      })).map(({ id, updatedAt }) => [id, updatedAt.toISOString()]),
+      timestampsBeforeRerun.listings,
+    );
+    assert.deepEqual(
+      (await prisma.legacyRoute.findMany({
+        where: { importBatchId: batchId },
+        orderBy: { key: 'asc' },
+      })).map(({ id, updatedAt }) => [id, updatedAt.toISOString()]),
+      timestampsBeforeRerun.routes,
+    );
+
+    await prisma.listing.update({ where: { id: imported[0].id }, data: { isActive: true } });
+    await prisma.legacyRoute.update({
+      where: { id: routes[0].id },
+      data: { disposition: 'REDIRECT' },
+    });
+    const protectedPlan = await buildImportPlan({
+      prisma,
+      manifest: extraction.manifest,
+      manifestSha256: extraction.manifestSha256,
+      imageDirectory,
+      imageStore,
+      strictExpectedCounts: false,
+    });
+    assert.equal(protectedPlan.listings.some(({ action }) => action === 'protected'), true);
+    assert.equal(protectedPlan.routes.some(({ action }) => action === 'protected'), true);
+    await assert.rejects(
+      applyImportPlan({
+        prisma,
+        plan: protectedPlan,
+        manifest: extraction.manifest,
+        imageDirectory,
+        imageStore,
+        mode: 'resume',
+        strictExpectedCounts: false,
+      }),
+      /protected state/,
+    );
+
+    const beforeDisable = await reportImportBatch(prisma, batchId);
+    assert.equal(beforeDisable.listings.active, 1);
+    assert.deepEqual(beforeDisable.routes.dispositions, [
+      { disposition: 'PENDING', count: 3 },
+      { disposition: 'REDIRECT', count: 1 },
+    ]);
+    const disabled = await disableImportBatch(prisma, batchId);
+    assert.deepEqual(disabled, { batchId, listingsDisabled: 2, routesPending: 4 });
+    const afterDisable = await reportImportBatch(prisma, batchId);
+    assert.equal(afterDisable.listings.active, 0);
+    assert.deepEqual(afterDisable.routes.dispositions, [
+      { disposition: 'PENDING', count: 4 },
+    ]);
+  } finally {
+    await prisma.legacyRoute.deleteMany({ where: { importBatchId: batchId } });
+    await prisma.listing.deleteMany({ where: { importBatchId: batchId } });
+    await prisma.listing.deleteMany({ where: { id: blockerId } });
+    if (createdCategoryId) {
+      await prisma.category.deleteMany({ where: { id: createdCategoryId } });
+    }
+    await prisma.$disconnect();
+    await rm(temp, { recursive: true, force: true });
+  }
+});

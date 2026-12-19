@@ -47,11 +47,58 @@ This checks all server and client country/city entries and the Vaughan/Van count
 
 Run the extraction again into a separate `run-b` directory. Both manifest files must have the same SHA-256, both safe reports must match, and `diff -qr` over the two image directories must return no differences.
 
-## Import safety
+## Import dry run
 
 ```bash
-npm run legacy:import-preview -- \
-  ../.private/legacy/persianpages-diaspora-v1-2023-08-31/run-a/manifest.json
+DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:55432/persianpages_import_test?schema=public' \
+npm run legacy:import -- \
+  --dry-run \
+  --manifest ../.private/legacy/persianpages-diaspora-v1-2023-08-31/run-a/manifest.json \
+  --images ../.private/legacy/persianpages-diaspora-v1-2023-08-31/run-a/images \
+  --local-upload-root /tmp/persianpages-import-uploads
 ```
 
-This command is intentionally read-only. Passing `--apply` must fail until the reviewed Milestone 5 importer replaces the guard.
+The reviewed production manifest must report exactly 51 listing creates, 59 route creates (51 listing IDs, 2 aliases, and 6 country entry points), and 47 image uploads. A dry run performs no database or object writes. Any protected listing/route, unknown category, Iran record, missing image, changed hash, noncanonical manifest, or unexpected source count stops the run.
+
+Never point a write-enabled local command at production. Apply/resume is gated by the exact batch ID, exact manifest SHA-256, `LEGACY_IMPORT_WRITE_ENABLED=I_UNDERSTAND`, and—when `NODE_ENV=production`—`LEGACY_IMPORT_PRODUCTION_ENABLED=I_UNDERSTAND_PRODUCTION`.
+
+## Production transfer and staged import
+
+The production image includes `scripts/legacy/import.js` only for one-off ECS tasks. It is not run by application startup. Transfer only the validated private manifest and transformed WebP directory to the Terraform-managed `legacy_migration_bucket_name`; that bucket blocks all public access, encrypts objects at rest, and expires objects after three days. Never use the public uploads bucket as the source.
+
+Use a unique, nonsecret prefix and preserve this exact layout:
+
+```text
+<prefix>/manifest.json
+<prefix>/images/<legacy-record-id>/<sha256>.webp
+```
+
+Run the one-off task first with `--dry-run --source-bucket <private-bucket> --source-prefix <prefix>`. Its task role can read that private source and write only transformed images to the existing uploads bucket. Confirm the dry-run result is 51 creates, 59 routes, 47 uploads, zero protected rows, and `databaseWritesEnabled: false`.
+
+Then run the same immutable image and source with:
+
+```text
+--apply
+--batch persianpages-diaspora-v1-2023-08-31
+--confirm-sha <reviewed-manifest-sha256>
+```
+
+and both write-confirmation environment variables. The after-state must be 51 unchanged staged listings, 59 unchanged pending routes, and 47 existing images. Immediately run `--resume` with the same confirmations; its before-state must also be entirely unchanged, proving idempotency.
+
+Reconcile without private fields:
+
+```bash
+node scripts/legacy/import.js \
+  --report \
+  --batch persianpages-diaspora-v1-2023-08-31
+```
+
+Expected staged state: 51 total/51 inactive listings, all 51 `UNVERIFIED`, 47 photo references, and 59 `PENDING` routes. Delete the temporary source prefix after reconciliation; the lifecycle rule is only a backstop. Imported listings remain non-public, unclaimed, unverified, and absent from sitemaps until separately reviewed.
+
+Emergency batch disable is explicit and write-gated:
+
+```text
+--disable-batch --batch persianpages-diaspora-v1-2023-08-31
+```
+
+It sets every batch listing inactive and every batch route back to `PENDING`; it does not delete audit evidence.

@@ -297,6 +297,8 @@ Acceptance criteria:
 
 ### Milestone 5: Build the idempotent importer
 
+Implementation note (December 18, 2026): implemented and validated against a disposable PostgreSQL database. The importer validates the canonical manifest hash and exact diaspora counts, upserts by legacy provenance, uses deterministic collision-safe slugs and image keys, refuses protected/reviewed state, uploads images before attaching photo URLs, emits aggregate before/after reconciliation plus ID-only outcomes, and supports report/resume/batch-disable. Production input is read only from a private, encrypted, lifecycle-limited S3 bucket; production writes require two explicit environment confirmations. CI exercises first apply, exact no-op rerun, Iran exclusion, image recovery, protected-state refusal, and batch disable using synthetic data.
+
 Importer modes:
 
 ```text
@@ -330,7 +332,7 @@ Production transfer:
 Acceptance criteria:
 
 - First dry run reports 51 creates and no writes.
-- First apply creates exactly 51 staged listings and 51 expected route records.
+- First apply creates exactly 51 staged listings, 51 listing-ID routes, 2 alias routes, and 6 country routes (59 routes total).
 - Second apply reports only unchanged/up-to-date rows.
 - Existing production records are not modified or deleted.
 - Disabling the batch makes every imported listing non-public without deleting evidence.

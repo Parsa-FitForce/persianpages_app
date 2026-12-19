@@ -114,6 +114,18 @@ test('extractor is deterministic, rejects bad images, and emits an aggregate-onl
       () => validateManifest(leakedIran, { strictExpectedCounts: false }),
       /excluded country/,
     );
+    const wrongSource = structuredClone(first.manifest);
+    wrongSource.source.site = 'iranlist.com' as typeof wrongSource.source.site;
+    assert.throws(
+      () => validateManifest(wrongSource, { strictExpectedCounts: false }),
+      /Unexpected legacy source site/,
+    );
+    const unsafeImageKey = structuredClone(first.manifest);
+    unsafeImageKey.listings[0].images[0].storageKey = `uploads/legacy/101/../${unsafeImageKey.listings[0].images[0].sha256}.webp`;
+    assert.throws(
+      () => validateManifest(unsafeImageKey, { strictExpectedCounts: false }),
+      /invalid deterministic image key/,
+    );
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

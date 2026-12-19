@@ -14,10 +14,10 @@ router.get('/phone-hint/:listingId', authenticate, async (req: Request, res: Res
   try {
     const listing = await prisma.listing.findUnique({
       where: { id: req.params.listingId },
-      select: { phone: true, isClaimed: true },
+      select: { phone: true, isClaimed: true, isActive: true },
     });
 
-    if (!listing) {
+    if (!listing || !listing.isActive) {
       return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
     }
 
@@ -72,10 +72,10 @@ router.post('/send', authenticate, async (req: Request, res: Response) => {
     if (listingId) {
       const listing = await prisma.listing.findUnique({
         where: { id: listingId },
-        select: { phone: true, isClaimed: true },
+        select: { phone: true, isClaimed: true, isActive: true },
       });
 
-      if (!listing) {
+      if (!listing || !listing.isActive) {
         return res.status(404).json({ error: 'کسب‌وکار یافت نشد' });
       }
 
