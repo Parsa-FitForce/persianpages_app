@@ -9,6 +9,12 @@ let shellRequest = null;
 
 // Ordering matters: more-specific patterns must come before generic ones.
 const ROUTE_PATTERNS = [
+  { pattern: /^\/_legacy\/listing\/([0-9]{1,10})\/?$/,
+    build: (m) => ({ type: 'legacy-listing', metaPath: `/api/meta/legacy/listing/${m[1]}` }) },
+  { pattern: /^\/_legacy\/country\/([a-zA-Z]{2})\/?$/,
+    build: (m) => ({ type: 'legacy-country', metaPath: `/api/meta/legacy/country/${m[1].toLowerCase()}` }) },
+  { pattern: /^\/_legacy\/alias\/([a-z0-9][a-z0-9_-]{0,79})\/?$/,
+    build: (m) => ({ type: 'legacy-alias', metaPath: `/api/meta/legacy/alias/${m[1]}` }) },
   { pattern: /^\/listing\/([^/]+)\/?$/,
     build: (m) => ({ type: 'listing', metaPath: `/api/meta/listing/${m[1]}` }) },
   { pattern: /^\/browse\/([a-z]{2})\/category\/([^/]+)\/?$/,
@@ -298,6 +304,83 @@ function buildStandaloneHtml(data) {
 </html>`;
 }
 
+function safeRedirectLocation(value) {
+  if (typeof value !== 'string') return null;
+  try {
+    const url = new URL(value, 'https://persianpages.com');
+    if (
+      url.protocol !== 'https:'
+      || url.hostname !== 'persianpages.com'
+      || url.port
+      || url.username
+      || url.password
+      || url.search
+      || url.hash
+      || url.pathname.startsWith('/_legacy')
+    ) {
+      return null;
+    }
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+function applyRedirectResponse(response, location) {
+  response.status = '301';
+  response.statusDescription = 'Moved Permanently';
+  response.body = '';
+  response.headers.location = [{ key: 'Location', value: location }];
+  response.headers['cache-control'] = [{
+    key: 'Cache-Control',
+    value: 'public, max-age=300',
+  }];
+  delete response.headers['content-type'];
+  delete response.headers['content-length'];
+  delete response.headers['content-encoding'];
+  delete response.headers['retry-after'];
+  return response;
+}
+
+function transientMetadata(uri) {
+  return {
+    title: 'PersianPages temporarily unavailable',
+    description: 'Please try this page again shortly.',
+    url: `https://persianpages.com${uri}`,
+    type: 'website',
+    noindex: true,
+    nofollow: true,
+    statusCode: 503,
+    bodyHtml: '<main><h1>صفحه موقتاً در دسترس نیست</h1><p>لطفاً کمی بعد دوباره تلاش کنید.</p></main>',
+  };
+}
+
+function applyTransientResponse(response, uri, shellHtml = null) {
+  const data = transientMetadata(uri);
+  const html = shellHtml
+    ? injectMeta(shellHtml, data)
+    : buildStandaloneHtml(data);
+  return applyRenderedResponse(response, data, html, {
+    shellFallback: !shellHtml,
+  });
+}
+
+function sanitizeLegacyErrorMetadata(data) {
+  let url = 'https://persianpages.com/404';
+  if (typeof data.url === 'string') {
+    try {
+      const candidate = new URL(data.url);
+      if (
+        candidate.origin === 'https://persianpages.com'
+        && !candidate.pathname.startsWith('/_legacy')
+      ) {
+        url = candidate.href;
+      }
+    } catch {}
+  }
+  return { ...data, url, noindex: true };
+}
+
 function applyRenderedResponse(response, data, html, { shellFallback = false } = {}) {
   const statusCode = Number(data.statusCode) || 200;
   response.status = String(statusCode);
@@ -345,6 +428,29 @@ export function createHandler({
 
     const route = parseRoute(request.uri);
 
+    if (route?.type.startsWith('legacy-')) {
+      const data = await fetchJsonFn('api.persianpages.com', route.metaPath);
+      if (!data) return applyTransientResponse(response, request.uri);
+
+      const statusCode = Number(data.statusCode);
+      if (statusCode === 301) {
+        const location = safeRedirectLocation(data.location);
+        return location
+          ? applyRedirectResponse(response, location)
+          : applyTransientResponse(response, request.uri);
+      }
+      if (statusCode === 404 || statusCode === 410) {
+        const safeData = sanitizeLegacyErrorMetadata(data);
+        return applyRenderedResponse(
+          response,
+          safeData,
+          buildStandaloneHtml(safeData),
+          { shellFallback: true },
+        );
+      }
+      return applyTransientResponse(response, request.uri);
+    }
+
     let dataPromise;
     if (!route) {
       dataPromise = Promise.resolve({
@@ -375,24 +481,7 @@ export function createHandler({
       getShellHtmlFn(),
     ]);
 
-    if (!data) {
-      const transientData = {
-        title: 'PersianPages temporarily unavailable',
-        description: 'Please try this page again shortly.',
-        url: `https://persianpages.com${request.uri}`,
-        type: 'website',
-        noindex: true,
-        nofollow: true,
-        statusCode: 503,
-        bodyHtml: '<main><h1>صفحه موقتاً در دسترس نیست</h1><p>لطفاً کمی بعد دوباره تلاش کنید.</p></main>',
-      };
-      const transientHtml = shellHtml
-        ? injectMeta(shellHtml, transientData)
-        : buildStandaloneHtml(transientData);
-      return applyRenderedResponse(response, transientData, transientHtml, {
-        shellFallback: !shellHtml,
-      });
-    }
+    if (!data) return applyTransientResponse(response, request.uri, shellHtml);
 
     const usedStandaloneShell = !shellHtml;
     const enrichedHtml = shellHtml

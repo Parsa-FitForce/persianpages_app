@@ -103,8 +103,8 @@ jobs:
         working-directory: server
         run: npm run seo:policy
 
-      - name: Test edge renderer
-        run: node --test lambda/seo-prerender/index.test.mjs
+      - name: Test CloudFront routing and edge renderer
+        run: node --test lambda/cloudfront-functions/www-redirect.test.mjs lambda/seo-prerender/index.test.mjs
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3

@@ -7,6 +7,14 @@ import {
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { buildBrowsePageContent, BrowsePageContent } from '../utils/browseContent.js';
+import {
+  LEGACY_ROUTE_SOURCE,
+  LegacyRouteMetadata,
+  normalizeLegacyAlias,
+  normalizeLegacyCountryCode,
+  parseLegacyListingId,
+  resolveLegacyRouteMetadata,
+} from '../utils/legacyRouting.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -1177,6 +1185,95 @@ router.get('/browse/:countryCode/:citySlug', async (req: Request, res: Response)
   } catch (error) {
     console.error('Meta API error:', error);
     res.json(FALLBACK_META);
+  }
+});
+
+const LEGACY_TARGET_INCLUDE = {
+  targetListing: {
+    select: {
+      id: true,
+      slug: true,
+      isActive: true,
+    },
+  },
+} as const;
+
+function sendLegacyMetadata(res: Response, metadata: LegacyRouteMetadata) {
+  // This is a metadata API, so redirect decisions are represented in JSON and
+  // executed by Lambda@Edge. Missing and gone records retain their real status.
+  const httpStatus = metadata.statusCode === 301 ? 200 : metadata.statusCode;
+  return res.status(httpStatus).json(metadata);
+}
+
+router.get('/legacy/listing/:legacyId', async (req: Request, res: Response) => {
+  const legacyId = parseLegacyListingId(req.params.legacyId);
+  const publicPath = legacyId == null
+    ? '/listings.php'
+    : `/listings.php?listing_id=${legacyId}`;
+
+  try {
+    const route = legacyId == null
+      ? null
+      : await prisma.legacyRoute.findUnique({
+        where: {
+          source_legacyListingId: {
+            source: LEGACY_ROUTE_SOURCE,
+            legacyListingId: legacyId,
+          },
+        },
+        include: LEGACY_TARGET_INCLUDE,
+      });
+    return sendLegacyMetadata(
+      res,
+      resolveLegacyRouteMetadata(route, 'listing', publicPath),
+    );
+  } catch (error) {
+    console.error('Legacy listing meta API error:', error);
+    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
+  }
+});
+
+router.get('/legacy/country/:countryCode', async (req: Request, res: Response) => {
+  const countryCode = normalizeLegacyCountryCode(req.params.countryCode);
+  const publicPath = countryCode == null
+    ? '/index.php'
+    : `/index.php?country_code=${countryCode}`;
+
+  try {
+    const route = countryCode == null
+      ? null
+      : await prisma.legacyRoute.findUnique({
+        where: { key: `${LEGACY_ROUTE_SOURCE}:country:${countryCode}` },
+        include: LEGACY_TARGET_INCLUDE,
+      });
+    return sendLegacyMetadata(
+      res,
+      resolveLegacyRouteMetadata(route, 'country', publicPath),
+    );
+  } catch (error) {
+    console.error('Legacy country meta API error:', error);
+    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
+  }
+});
+
+router.get('/legacy/alias/:alias', async (req: Request, res: Response) => {
+  const alias = normalizeLegacyAlias(req.params.alias);
+  const publicPath = alias == null ? '/404' : `/${alias}`;
+
+  try {
+    const route = alias == null
+      ? null
+      : await prisma.legacyRoute.findUnique({
+        where: { key: `${LEGACY_ROUTE_SOURCE}:alias:${alias}` },
+        include: LEGACY_TARGET_INCLUDE,
+      });
+    return sendLegacyMetadata(
+      res,
+      resolveLegacyRouteMetadata(route, 'alias', publicPath),
+    );
+  } catch (error) {
+    console.error('Legacy alias meta API error:', error);
+    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
   }
 });
 
