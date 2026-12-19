@@ -83,6 +83,9 @@ export function getLocalBusinessSchema(listing: Listing) {
     '@type': CATEGORY_SCHEMA_TYPES[listing.category.slug] || 'LocalBusiness',
     '@id': `${listingUrl}#business`,
     name: listing.title,
+    ...(listing.titleEn?.trim() && listing.titleEn.trim() !== listing.title.trim()
+      ? { alternateName: listing.titleEn.trim() }
+      : {}),
     description: listing.description,
     url: listingUrl,
     mainEntityOfPage: listingUrl,

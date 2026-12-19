@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 through 4 complete
+Status: implementation in progress; Milestones 0 through 6 complete; Milestone 7 in validation
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -299,6 +299,8 @@ Acceptance criteria:
 
 Implementation note (December 18, 2026): implemented and validated against a disposable PostgreSQL database. The importer validates the canonical manifest hash and exact diaspora counts, upserts by legacy provenance, uses deterministic collision-safe slugs and image keys, refuses protected/reviewed state, uploads images before attaching photo URLs, emits aggregate before/after reconciliation plus ID-only outcomes, and supports report/resume/batch-disable. Production input is read only from a private, encrypted, lifecycle-limited S3 bucket; production writes require two explicit environment confirmations. CI exercises first apply, exact no-op rerun, Iran exclusion, image recovery, protected-state refusal, and batch disable using synthetic data.
 
+Production completion note (December 19, 2026): the diaspora-only batch was reconciled in production at exactly 51 inactive, unclaimed, `UNVERIFIED` listings, 47 uploaded images, and 59 `PENDING` routes (51 listing IDs, 2 aliases, and 6 country routes). A deliberate second resume was an exact no-op: 51 unchanged listings, 59 unchanged routes, and 47 existing checksum-validated images. An independent report reproduced those totals, the public API returned 404 for staged slugs, none entered the sitemap, and the temporary private S3 transfer package was deleted and verified empty.
+
 Importer modes:
 
 ```text
@@ -338,6 +340,8 @@ Acceptance criteria:
 - Disabling the batch makes every imported listing non-public without deleting evidence.
 
 ### Milestone 6: Add legacy routing without cache collisions
+
+Implementation note (December 19, 2026): deployed and production-validated. The viewer-request function rewrites validated listing, country, and known-alias requests into cache-unique internal paths before lookup; metadata resolves current database state; and Lambda@Edge emits controlled 301, 404, or 410 responses without exposing internal canonicals. Tests cover reordered and unrelated query parameters, malformed and oversized IDs, distinct-ID cache isolation, unsafe redirects, and metadata failures. Production smoke checks confirmed staged listing IDs and pending aliases/countries remain noindex 404s, `www` canonicalization preserves the legacy request, normal listing/home rendering is unchanged, the ECS service is healthy, and the final Terraform plan has no drift.
 
 Use a three-part flow:
 

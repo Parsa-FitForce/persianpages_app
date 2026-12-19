@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { authenticate } from '../middleware/auth.js';
 import { normalizePhone, maskPhone, isValidE164 } from '../utils/phone.js';
 import { generateOTP, sendSms, sendVoiceCall, sendVerification, checkVerification, useVerifyApi } from '../services/twilio.js';
+import { isClaimableListing } from '../utils/listingClaim.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -14,7 +15,13 @@ router.get('/phone-hint/:listingId', authenticate, async (req: Request, res: Res
   try {
     const listing = await prisma.listing.findUnique({
       where: { id: req.params.listingId },
-      select: { phone: true, isClaimed: true, isActive: true },
+      select: {
+        phone: true,
+        isClaimed: true,
+        isActive: true,
+        source: true,
+        verificationStatus: true,
+      },
     });
 
     if (!listing || !listing.isActive) {
@@ -23,6 +30,10 @@ router.get('/phone-hint/:listingId', authenticate, async (req: Request, res: Res
 
     if (listing.isClaimed) {
       return res.status(400).json({ error: 'این کسب‌وکار قبلا ثبت شده است' });
+    }
+
+    if (!isClaimableListing(listing)) {
+      return res.status(400).json({ error: 'این صفحه امکان ثبت مالکیت ندارد' });
     }
 
     if (!listing.phone) {
@@ -72,7 +83,13 @@ router.post('/send', authenticate, async (req: Request, res: Response) => {
     if (listingId) {
       const listing = await prisma.listing.findUnique({
         where: { id: listingId },
-        select: { phone: true, isClaimed: true, isActive: true },
+        select: {
+          phone: true,
+          isClaimed: true,
+          isActive: true,
+          source: true,
+          verificationStatus: true,
+        },
       });
 
       if (!listing || !listing.isActive) {
@@ -81,6 +98,10 @@ router.post('/send', authenticate, async (req: Request, res: Response) => {
 
       if (listing.isClaimed) {
         return res.status(400).json({ error: 'این کسب‌وکار قبلا ثبت شده است' });
+      }
+
+      if (!isClaimableListing(listing)) {
+        return res.status(400).json({ error: 'این صفحه امکان ثبت مالکیت ندارد' });
       }
 
       if (!listing.phone) {

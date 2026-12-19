@@ -13,12 +13,6 @@ import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import ListingCard from '../components/ListingCard';
 import { countries, getCitiesByCountry, toSlug } from '../i18n/locations';
 
-const MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH = 300;
-
-function hasBusinessHours(businessHours: Listing['businessHours']): boolean {
-  return Boolean(businessHours && Object.keys(businessHours).length > 0);
-}
-
 function PhotoGallery({ photos, title }: { photos: string[]; title: string }) {
   const [showAll, setShowAll] = useState(false);
 
@@ -125,7 +119,14 @@ export default function ListingDetail() {
     setClaimError('');
     try {
       const res = await listingsApi.claim(listing.id, verificationToken);
-      setListing(res.data);
+      try {
+        const refreshed = await listingsApi.getOne(listing.slug || listing.id);
+        setListing(refreshed.data);
+        setRelatedListings(refreshed.data.relatedListings || []);
+      } catch {
+        // Fail closed on SEO state until a detail refresh succeeds.
+        setListing({ ...res.data, seoIndexable: false });
+      }
     } catch (err: any) {
       setClaimError(err.response?.data?.error || 'خطا در ثبت مالکیت');
     } finally {
@@ -179,7 +180,10 @@ export default function ListingDetail() {
   }
 
   const isOwner = user?.id === listing.userId;
-  const isUnclaimed = !listing.isClaimed && ['scraped', 'legacy'].includes(listing.source);
+  const isUnclaimed = listing.isActive
+    && !listing.isClaimed
+    && listing.verificationStatus !== 'RETIRED'
+    && ['scraped', 'legacy'].includes(listing.source);
   const listingCountry = countries.find((country) => country.name === listing.country);
   const listingCity = listingCountry
     ? getCitiesByCountry(listingCountry.code).find((city) => city.name === listing.city)
@@ -193,36 +197,15 @@ export default function ListingDetail() {
     : listingCountry
       ? `/browse/${listingCountry.code}/category/${listing.category.slug}`
       : `/search?category=${listing.category.slug}`;
-  const listingTitle = `${listing.title} - ${listing.city}، ${listing.country} | پرشین‌پیجز`;
+  const listingTitle = `${listing.title} | PersianPages`;
   const listingDescription = listing.description.slice(0, 160);
-  const externallyVerified = Boolean(
-    listing.verificationStatus === 'VERIFIED'
-      && listing.lastVerifiedAt
-      && Date.now() - new Date(listing.lastVerifiedAt).getTime() >= 0
-      && Date.now() - new Date(listing.lastVerifiedAt).getTime() <= 365 * 24 * 60 * 60 * 1000
-  );
-  const fallbackSeoIndexable = Boolean(
-    listing.isActive
-      && listing.verificationStatus !== 'RETIRED'
-      && listing.slug
-      && listing.title.trim().length >= 3
-      && listing.description.trim().length >= MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH
-      && listing.address.trim()
-      && listing.city.trim()
-      && listing.country.trim()
-      && listing.phone
-      && listing.website
-      && (listing.isClaimed || listing.phoneVerified || externallyVerified)
-      && (
-        listing.photos.length > 0
-        || hasBusinessHours(listing.businessHours)
-        || listing.isClaimed
-        || listing.phoneVerified
-      )
-  );
-  const isSeoIndexable = listing.seoIndexable ?? fallbackSeoIndexable;
+  const historicalUnverified = listing.source === 'legacy' && listing.currentlyVerified !== true;
+  // The server is authoritative. Missing policy data must fail closed.
+  const isSeoIndexable = listing.seoIndexable === true;
   const canonicalPath = listing.canonicalPath || `/listing/${listing.slug || id}`;
   const listingUpdatedAt = listing.contentUpdatedAt || listing.updatedAt;
+  const displayedListingPath = `/listing/${listing.slug || listing.id}`;
+  const reportCorrectionHref = `mailto:support@persianpages.com?subject=${encodeURIComponent(`اصلاح اطلاعات کسب‌وکار: ${listing.title}`)}&body=${encodeURIComponent(`لطفاً اطلاعات نیازمند اصلاح را توضیح دهید.\nصفحه: https://persianpages.com${displayedListingPath}`)}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 md:py-10 lg:px-8">
@@ -235,6 +218,7 @@ export default function ListingDetail() {
         ) : null}
         <meta property="og:title" content={listingTitle} />
         <meta property="og:description" content={listingDescription} />
+        <meta property="og:url" content={`https://persianpages.com${canonicalPath}`} />
         <meta property="og:type" content="business.business" />
         {listing.photos.length > 0 && (
           <meta property="og:image" content={listing.photos[0]} />
@@ -289,6 +273,9 @@ export default function ListingDetail() {
             )}
           </div>
           <h1 className="text-balance text-3xl font-black leading-tight text-ink md:text-5xl">{listing.title}</h1>
+          {listing.titleEn && listing.titleEn.trim() !== listing.title.trim() && (
+            <p className="mt-2 text-lg font-semibold text-slate-500" lang="en" dir="ltr">{listing.titleEn}</p>
+          )}
           <p className="mt-3 text-slate-600">{listing.address}، {listing.city}، {listing.country}</p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -319,6 +306,18 @@ export default function ListingDetail() {
           )}
         </div>
       </header>
+      {historicalUnverified && (
+        <section
+          className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950"
+          aria-labelledby="historical-listing-notice"
+        >
+          <h2 id="historical-listing-notice" className="text-lg font-black">اطلاعات تاریخی و هنوز تأییدنشده</h2>
+          <p className="mt-2 leading-7">
+            این صفحه از نسخه قدیمی پرشین‌پیجز بازیابی شده و اطلاعات آن هنوز به‌صورت مستقل تأیید نشده است.
+            پیش از مراجعه، تماس یا پرداخت، جزئیات را مستقیماً با کسب‌وکار بررسی کنید.
+          </p>
+        </section>
+      )}
       {claimError && (
         <div className="mb-4 p-3 bg-red-50 text-red-700 rounded-lg text-sm">
           {claimError}
@@ -336,10 +335,24 @@ export default function ListingDetail() {
             <p className="whitespace-pre-line text-base leading-8 text-slate-700">{listing.description}</p>
           </section>
 
-          <section className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-3">
+          <section className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
             <div><span className="block text-xs text-slate-500">منبع اطلاعات</span><strong className="mt-1 block text-sm text-ink">{listing.isClaimed ? 'مالک کسب‌وکار' : 'منابع عمومی'}</strong></div>
             <div><span className="block text-xs text-slate-500">وضعیت تماس</span><strong className="mt-1 block text-sm text-ink">{listing.phoneVerified ? 'شماره تأیید شده' : 'پیش از مراجعه بررسی شود'}</strong></div>
-            <div><span className="block text-xs text-slate-500">آخرین به‌روزرسانی</span><time className="mt-1 block text-sm font-bold text-ink" dateTime={listingUpdatedAt}>{new Date(listingUpdatedAt).toLocaleDateString('fa-IR')}</time></div>
+            <div><span className="block text-xs text-slate-500">آخرین به‌روزرسانی محتوا</span><time className="mt-1 block text-sm font-bold text-ink" dateTime={listingUpdatedAt}>{new Date(listingUpdatedAt).toLocaleDateString('fa-IR')}</time></div>
+            <div>
+              <span className="block text-xs text-slate-500">آخرین تأیید</span>
+              {listing.lastVerifiedAt ? (
+                <time className="mt-1 block text-sm font-bold text-ink" dateTime={listing.lastVerifiedAt}>{new Date(listing.lastVerifiedAt).toLocaleDateString('fa-IR')}</time>
+              ) : (
+                <strong className="mt-1 block text-sm text-amber-800">هنوز تأیید نشده</strong>
+              )}
+            </div>
+          </section>
+
+          <section className="card mb-6 p-6 md:p-8">
+            <h2 className="mb-2 text-xl font-black text-ink">اصلاح یا تأیید اطلاعات</h2>
+            <p className="mb-4 text-sm leading-7 text-slate-600">اگر اطلاعات این صفحه نادرست یا قدیمی است، جزئیات اصلاح را برای تیم پرشین‌پیجز بفرستید.</p>
+            <a href={reportCorrectionHref} rel="nofollow" className="btn-secondary inline-flex">گزارش اطلاعات نادرست یا قدیمی</a>
           </section>
 
           {/* Map */}

@@ -62,8 +62,13 @@ export function isSeoEligibleBrowseSource(listing: SeoListing): boolean {
   );
 }
 
+type TrustSignalListing = Pick<
+  SeoListing,
+  'isClaimed' | 'phoneVerified' | 'verificationStatus' | 'lastVerifiedAt'
+>;
+
 export function hasCurrentTrustSignal(
-  listing: SeoListing,
+  listing: TrustSignalListing,
   now: Date = new Date()
 ): boolean {
   if (listing.verificationStatus === 'RETIRED') return false;

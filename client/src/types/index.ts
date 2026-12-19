@@ -61,6 +61,7 @@ export interface Listing {
   importBatchId?: string;
   seoIndexable?: boolean;
   canonicalPath?: string;
+  currentlyVerified?: boolean;
   createdAt: string;
   updatedAt: string;
   userId?: string;

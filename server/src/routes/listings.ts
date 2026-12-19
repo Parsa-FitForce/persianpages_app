@@ -7,12 +7,14 @@ import { generateUniqueSlug } from '../utils/slug.js';
 import { invalidateSitemapCache } from './sitemap.js';
 import {
   getListingSeoDecision,
+  hasCurrentTrustSignal,
   isSeoEligibleBrowseSource,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { buildBrowsePageContent } from '../utils/browseContent.js';
 import { canReadListing } from '../utils/listingVisibility.js';
+import { isClaimableListing } from '../utils/listingClaim.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -286,6 +288,7 @@ router.get('/:idOrSlug', optionalAuth, async (req: Request, res: Response) => {
       ...listing,
       seoIndexable,
       canonicalPath,
+      currentlyVerified: hasCurrentTrustSignal(listing),
       relatedListings,
     });
   } catch (error) {
@@ -519,7 +522,8 @@ router.delete('/:id', authenticate, async (req: Request, res: Response) => {
   }
 });
 
-// Claim a scraped business (auth + phone verification required)
+// Claim an imported public business (auth + phone verification required).
+// Inactive staged imports remain private and cannot enter this flow.
 router.post('/:id/claim', authenticate, async (req: Request, res: Response) => {
   try {
     const listing = await prisma.listing.findUnique({
@@ -536,6 +540,10 @@ router.post('/:id/claim', authenticate, async (req: Request, res: Response) => {
 
     if (listing.isClaimed) {
       return res.status(400).json({ error: 'این کسب‌وکار قبلا ثبت شده است' });
+    }
+
+    if (!isClaimableListing(listing)) {
+      return res.status(400).json({ error: 'این صفحه امکان ثبت مالکیت ندارد' });
     }
 
     if (!listing.phone) {

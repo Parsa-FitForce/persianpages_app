@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import {
   getListingSeoDecision,
+  hasCurrentTrustSignal,
   isSeoEligibleBrowseSource,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
@@ -15,6 +16,7 @@ import {
   parseLegacyListingId,
   resolveLegacyRouteMetadata,
 } from '../utils/legacyRouting.js';
+import { isClaimableListing } from '../utils/listingClaim.js';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -332,10 +334,11 @@ function openingHoursSpecification(hours: unknown): OpeningHoursSpec[] | undefin
   return specs.length > 0 ? specs : undefined;
 }
 
-function localBusinessJsonLd(listing: {
+export function localBusinessJsonLd(listing: {
   id: string;
   slug: string | null;
   title: string;
+  titleEn: string | null;
   description: string;
   address: string;
   city: string;
@@ -359,6 +362,9 @@ function localBusinessJsonLd(listing: {
     '@type': CATEGORY_SCHEMA_TYPES[listing.category.slug] || 'LocalBusiness',
     '@id': `${pageUrl}#business`,
     name: listing.title,
+    ...(listing.titleEn?.trim() && listing.titleEn.trim() !== listing.title.trim()
+      ? { alternateName: listing.titleEn.trim() }
+      : {}),
     description: listing.description,
     image: listing.photos.length > 0 ? listing.photos : DEFAULT_IMAGE,
     url: pageUrl,
@@ -623,9 +629,12 @@ function renderRelatedListings(heading: string, listings: BrowseListing[]): stri
   return `<section><h2>${esc(heading)}</h2><ul>${items}</ul></section>`;
 }
 
-function renderListingBody(opts: {
+export function renderListingBody(opts: {
   listing: {
+    id: string;
+    slug: string | null;
     title: string;
+    titleEn: string | null;
     description: string;
     address: string;
     city: string;
@@ -637,6 +646,9 @@ function renderListingBody(opts: {
     businessHours: unknown;
     isClaimed: boolean;
     phoneVerified: boolean;
+    source: string;
+    verificationStatus: 'UNVERIFIED' | 'PENDING' | 'VERIFIED' | 'STALE' | 'RETIRED';
+    lastVerifiedAt: Date | null;
     contentUpdatedAt: Date | null;
     updatedAt: Date;
     legacyCategoryLabel: string | null;
@@ -646,12 +658,24 @@ function renderListingBody(opts: {
   exploreLinks: NavLink[];
 }): string {
   const { listing, breadcrumbs, exploreLinks } = opts;
+  const currentlyVerified = hasCurrentTrustSignal(listing);
+  const historicalUnverified = listing.source === 'legacy' && !currentlyVerified;
+  const listingPath = `/listing/${listing.slug || listing.id}`;
+  const correctionSubject = encodeURIComponent(`اصلاح اطلاعات کسب‌وکار: ${listing.title}`);
+  const correctionBody = encodeURIComponent(`لطفاً اطلاعات نیازمند اصلاح را توضیح دهید.\nصفحه: ${SITE_URL}${listingPath}`);
+  const correctionHref = `mailto:support@persianpages.com?subject=${correctionSubject}&body=${correctionBody}`;
   const parts: string[] = [];
   parts.push(renderBreadcrumbs(breadcrumbs));
   parts.push(`<h1>${esc(listing.title)}</h1>`);
+  if (listing.titleEn?.trim() && listing.titleEn.trim() !== listing.title.trim()) {
+    parts.push(`<p lang="en" dir="ltr">${esc(listing.titleEn.trim())}</p>`);
+  }
   parts.push(`<p><strong>${esc(listing.category.nameFa)}</strong> در ${esc(listing.city)}، ${esc(listing.country)}</p>`);
   if (listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa) {
     parts.push(`<p>زمینه تخصصی: <strong>${esc(listing.legacyCategoryLabel)}</strong></p>`);
+  }
+  if (historicalUnverified) {
+    parts.push('<section aria-labelledby="historical-listing-notice"><h2 id="historical-listing-notice">اطلاعات تاریخی و هنوز تأییدنشده</h2><p>این صفحه از نسخه قدیمی پرشین‌پیجز بازیابی شده و اطلاعات آن هنوز به‌صورت مستقل تأیید نشده است. پیش از مراجعه، تماس یا پرداخت، جزئیات را مستقیماً با کسب‌وکار بررسی کنید.</p></section>');
   }
   if (listing.photos.length > 0) {
     const images = listing.photos
@@ -674,7 +698,11 @@ function renderListingBody(opts: {
   ].filter(Boolean);
   parts.push(`<section><h2>اطلاعات صفحه</h2><p>در این صفحه می‌توانید اطلاعات تماس، آدرس، وب‌سایت، دسته‌بندی و جزئیات ${esc(listing.title)} را در پرشین‌پیجز ببینید.</p>${
     qualitySignals.length > 0 ? `<ul>${qualitySignals.map((signal) => `<li>${esc(signal)}</li>`).join('')}</ul>` : ''
-  }<p>آخرین به‌روزرسانی: ${esc((listing.contentUpdatedAt || listing.updatedAt).toISOString().split('T')[0])}</p></section>`);
+  }<p>آخرین به‌روزرسانی محتوا: ${esc((listing.contentUpdatedAt || listing.updatedAt).toISOString().split('T')[0])}</p>${
+    listing.lastVerifiedAt
+      ? `<p>آخرین تأیید: ${esc(listing.lastVerifiedAt.toISOString().split('T')[0])}</p>`
+      : '<p>آخرین تأیید: هنوز تأیید نشده</p>'
+  }</section>`);
 
   const contactBits: string[] = [];
   contactBits.push(`<address><p>${esc(listing.address)}</p><p>${esc(listing.city)}، ${esc(listing.country)}</p></address>`);
@@ -683,6 +711,10 @@ function renderListingBody(opts: {
   parts.push(`<section><h2>اطلاعات تماس</h2>${contactBits.join('')}</section>`);
   parts.push(renderBusinessHours(listing.businessHours));
   parts.push(renderSocialLinks(listing.socialLinks));
+  const claimLink = !listing.isClaimed && isClaimableListing(listing)
+    ? '<p><a href="/login">مالک این کسب‌وکار هستید؟ برای ثبت مالکیت وارد شوید.</a></p>'
+    : '';
+  parts.push(`<section><h2>اصلاح یا تأیید اطلاعات</h2>${claimLink}<p><a href="${esc(correctionHref)}" rel="nofollow">گزارش اطلاعات نادرست یا قدیمی</a></p></section>`);
   if (exploreLinks.length > 0) {
     parts.push(renderNavLinks('کاوش بیشتر', exploreLinks));
   }
