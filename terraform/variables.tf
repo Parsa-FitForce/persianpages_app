@@ -160,6 +160,17 @@ variable "ecs_desired_count" {
   default     = 1
 }
 
+variable "alarm_sns_topic_arn" {
+  description = "Optional SNS topic ARN for CloudWatch ALARM and OK notifications. Leave empty until an operator-owned destination is confirmed."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.alarm_sns_topic_arn == "" || can(regex("^arn:aws:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+$", var.alarm_sns_topic_arn))
+    error_message = "alarm_sns_topic_arn must be empty or a valid SNS topic ARN."
+  }
+}
+
 # VPC Configuration
 variable "vpc_cidr" {
   description = "VPC CIDR block"

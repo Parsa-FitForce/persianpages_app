@@ -22,7 +22,8 @@ Local app URLs:
 - Client: http://localhost:3000
 - Server: http://localhost:5001
 - Postgres: localhost:5432, database `persianpages`
-- Health check: http://localhost:5001/api/health
+- Liveness: http://localhost:5001/api/live (compatibility alias: `/api/health`)
+- Database readiness: http://localhost:5001/api/ready
 
 ## Stack
 

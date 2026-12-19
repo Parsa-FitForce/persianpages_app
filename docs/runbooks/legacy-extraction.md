@@ -66,6 +66,8 @@ Never point a write-enabled local command at production. Apply/resume is gated b
 
 The production image includes `scripts/legacy/import.js` only for one-off ECS tasks. It is not run by application startup. Transfer only the validated private manifest and transformed WebP directory to the Terraform-managed `legacy_migration_bucket_name`; that bucket blocks all public access, encrypts objects at rest, and expires objects after three days. Never use the public uploads bucket as the source.
 
+Use the same public subnets and security group as the production ECS service and set `assignPublicIp=ENABLED` for the one-off Fargate task. In the current VPC topology, disabling the public task IP prevents the execution role from reaching ECR and Secrets Manager; the task then fails during resource initialization before the container or importer starts. Always inspect `stopCode`, `stoppedReason`, container exit code, and image digest before treating a task as an importer result.
+
 Use a unique, nonsecret prefix and preserve this exact layout:
 
 ```text

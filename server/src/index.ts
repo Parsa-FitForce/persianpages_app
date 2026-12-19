@@ -10,6 +10,7 @@ import uploadRoutes, { UPLOADS_DIR } from './routes/upload.js';
 import verificationRoutes from './routes/verification.js';
 import metaRoutes from './routes/meta.js';
 import scrapeRoutes from './routes/scrape.js';
+import { createHealthRouter } from './routes/health.js';
 import { PrismaClient } from '@prisma/client';
 
 const app = express();
@@ -50,11 +51,7 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/verification', verificationRoutes);
 app.use('/api/meta', metaRoutes);
 app.use('/api/scrape', scrapeRoutes);
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'سرور در حال اجرا است' });
-});
+app.use('/api', createHealthRouter(() => prisma.$queryRaw`SELECT 1`));
 
 // Start server
 async function main() {

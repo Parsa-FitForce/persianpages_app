@@ -26,6 +26,9 @@ ecs_cpu           = 512
 ecs_memory        = 1024
 ecs_desired_count = 1
 
+# Optional operator-owned alert topic. Do not reuse marketing topics.
+# alarm_sns_topic_arn = "arn:aws:sns:us-east-1:123456789012:persianpages-prod-alerts"
+
 # Twilio (for phone verification)
 # twilio_account_sid   = ""
 # twilio_auth_token    = ""

@@ -256,14 +256,42 @@ jobs:
 
       - name: Invalidate CloudFront cache
         run: |
-          aws cloudfront create-invalidation \
+          invalidation_id=$(aws cloudfront create-invalidation \
             --distribution-id $CLOUDFRONT_DISTRIBUTION_ID \
-            --paths "/*"
+            --paths "/*" \
+            --query 'Invalidation.Id' \
+            --output text)
+          aws cloudfront wait invalidation-completed \
+            --distribution-id $CLOUDFRONT_DISTRIBUTION_ID \
+            --id "$invalidation_id"
+
+  post-deploy-smoke:
+    name: Verify Production Content
+    runs-on: ubuntu-latest
+    needs: [deploy-backend, build-and-deploy-frontend]
+    if: >-
+      always() &&
+      (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') &&
+      (needs.build-and-deploy-frontend.result == 'success' || needs.build-and-deploy-frontend.result == 'skipped') &&
+      (needs.deploy-backend.result == 'success' || needs.build-and-deploy-frontend.result == 'success')
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify browser, Googlebot, database, and sitemap behavior
+        run: node scripts/production-smoke.mjs
 
   notify:
     name: Notify Deployment Status
     runs-on: ubuntu-latest
-    needs: [validate, build-and-push-backend, deploy-backend, build-and-deploy-frontend]
+    needs: [validate, build-and-push-backend, deploy-backend, build-and-deploy-frontend, post-deploy-smoke]
     if: always()
 
     steps:
@@ -286,6 +314,13 @@ jobs:
           if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.deploy_frontend }}" = "true" ]; then
             if [ "${{ needs.build-and-deploy-frontend.result }}" != "success" ]; then
               echo "Frontend: ${{ needs.build-and-deploy-frontend.result }}"
+              failed=1
+            fi
+          fi
+
+          if [ "${{ github.event_name }}" = "push" ] || [ "${{ inputs.deploy_backend }}" = "true" ] || [ "${{ inputs.deploy_frontend }}" = "true" ]; then
+            if [ "${{ needs.post-deploy-smoke.result }}" != "success" ]; then
+              echo "Production smoke: ${{ needs.post-deploy-smoke.result }}"
               failed=1
             fi
           fi

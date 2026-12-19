@@ -739,6 +739,12 @@ const FALLBACK_META = {
   },
 };
 
+export function sendMetaUnavailable(res: Response, routeLabel: string) {
+  console.error(`Metadata generation failed: ${routeLabel}`);
+  res.set('Cache-Control', 'no-store');
+  return res.status(503).json(FALLBACK_META);
+}
+
 function notFoundMeta(path: string) {
   return {
     title: `صفحه یافت نشد | ${SITE_NAME}`,
@@ -865,9 +871,8 @@ router.get('/home', async (_req: Request, res: Response) => {
         inLanguage: ['fa', 'en'],
       },
     });
-  } catch (error) {
-    console.error('Homepage meta error:', error);
-    res.status(503).json(FALLBACK_META);
+  } catch {
+    return sendMetaUnavailable(res, 'home');
   }
 });
 
@@ -943,9 +948,8 @@ router.get('/browse/:countryCode', async (req: Request, res: Response) => {
         breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
       ],
     });
-  } catch (error) {
-    console.error('Meta API error:', error);
-    res.json(FALLBACK_META);
+  } catch {
+    return sendMetaUnavailable(res, 'country');
   }
 });
 
@@ -1034,9 +1038,8 @@ router.get('/browse/:countryCode/category/:categorySlug', async (req: Request, r
         breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
       ],
     });
-  } catch (error) {
-    console.error('Meta API error:', error);
-    res.json(FALLBACK_META);
+  } catch {
+    return sendMetaUnavailable(res, 'country-category');
   }
 });
 
@@ -1131,9 +1134,8 @@ router.get('/browse/:countryCode/:citySlug/:categorySlug', async (req: Request, 
         breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
       ],
     });
-  } catch (error) {
-    console.error('Meta API error:', error);
-    res.json(FALLBACK_META);
+  } catch {
+    return sendMetaUnavailable(res, 'city-category');
   }
 });
 
@@ -1214,9 +1216,8 @@ router.get('/browse/:countryCode/:citySlug', async (req: Request, res: Response)
         breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
       ],
     });
-  } catch (error) {
-    console.error('Meta API error:', error);
-    res.json(FALLBACK_META);
+  } catch {
+    return sendMetaUnavailable(res, 'city');
   }
 });
 
@@ -1259,9 +1260,8 @@ router.get('/legacy/listing/:legacyId', async (req: Request, res: Response) => {
       res,
       resolveLegacyRouteMetadata(route, 'listing', publicPath),
     );
-  } catch (error) {
-    console.error('Legacy listing meta API error:', error);
-    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
+  } catch {
+    return sendMetaUnavailable(res, 'legacy-listing');
   }
 });
 
@@ -1282,9 +1282,8 @@ router.get('/legacy/country/:countryCode', async (req: Request, res: Response) =
       res,
       resolveLegacyRouteMetadata(route, 'country', publicPath),
     );
-  } catch (error) {
-    console.error('Legacy country meta API error:', error);
-    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
+  } catch {
+    return sendMetaUnavailable(res, 'legacy-country');
   }
 });
 
@@ -1303,9 +1302,8 @@ router.get('/legacy/alias/:alias', async (req: Request, res: Response) => {
       res,
       resolveLegacyRouteMetadata(route, 'alias', publicPath),
     );
-  } catch (error) {
-    console.error('Legacy alias meta API error:', error);
-    return res.status(503).json({ error: 'Legacy routing temporarily unavailable' });
+  } catch {
+    return sendMetaUnavailable(res, 'legacy-alias');
   }
 });
 
@@ -1428,7 +1426,7 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
       });
 
       if (!category) {
-        return res.json(FALLBACK_META);
+        return res.status(404).json(notFoundMeta(`/category/${id}`));
       }
 
       const listingCount = await prisma.listing.count({
@@ -1459,10 +1457,9 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
       });
     }
 
-    res.json(FALLBACK_META);
-  } catch (error) {
-    console.error('Meta API error:', error);
-    res.json(FALLBACK_META);
+    return res.status(404).json(notFoundMeta(`/${type}/${id}`));
+  } catch {
+    return sendMetaUnavailable(res, 'detail');
   }
 });
 

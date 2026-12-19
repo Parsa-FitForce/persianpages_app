@@ -7,7 +7,6 @@ import {
 } from '../utils/seo.js';
 import { citySlugFromFa, countryCodeFromFa } from './meta.js';
 
-const router = Router();
 const prisma = new PrismaClient();
 const SITE_URL = 'https://persianpages.com';
 
@@ -133,13 +132,25 @@ type SitemapUrl = {
   lastmod?: Date;
 };
 
-let listingsSitemapCache: SitemapCache | null = null;
-let browseSitemapCache: SitemapCache | null = null;
+type SitemapState = {
+  listings: SitemapCache | null;
+  browse: SitemapCache | null;
+};
+
+type SitemapDataSources = {
+  getListingUrls: () => Promise<SitemapUrl[]>;
+  getBrowseUrls: () => Promise<SitemapUrl[]>;
+};
+
+const defaultSitemapState: SitemapState = {
+  listings: null,
+  browse: null,
+};
 const CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
 export function invalidateSitemapCache() {
-  listingsSitemapCache = null;
-  browseSitemapCache = null;
+  defaultSitemapState.listings = null;
+  defaultSitemapState.browse = null;
 }
 
 function renderUrlset(urls: SitemapUrl[]): string {
@@ -310,76 +321,86 @@ async function getBrowseSitemapUrls(): Promise<SitemapUrl[]> {
   return urls;
 }
 
-// Root sitemap — a normal URL sitemap so Search Console reports discovered
-// pages directly. The split sitemaps below remain available for inspection and
-// future growth, but the catalog is currently small enough for one sitemap.
-router.get('/sitemap.xml', async (_req: Request, res: Response) => {
+function sendSitemapUnavailable(res: Response, label: string) {
+  console.error(`${label} sitemap generation failed`);
+  res.set('Cache-Control', 'no-store');
+  res.type('text/plain');
+  return res.status(503).send('Sitemap temporarily unavailable');
+}
+
+export async function sendGeneratedSitemap(
+  res: Response,
+  label: string,
+  generate: () => Promise<string>,
+) {
   try {
-    const [listingUrls, browseUrls] = await Promise.all([
-      getListingSitemapUrls(),
-      getBrowseSitemapUrls(),
-    ]);
-    const xml = renderUrlset([
-      ...getStaticSitemapUrls(),
-      ...listingUrls,
-      ...browseUrls,
-    ]);
+    const xml = await generate();
     res.set('Content-Type', 'application/xml');
-    res.send(xml);
-  } catch (error) {
-    console.error('Root sitemap generation error:', error);
-    res.set('Content-Type', 'application/xml');
-    res.send(renderUrlset(getStaticSitemapUrls()));
+    return res.send(xml);
+  } catch {
+    return sendSitemapUnavailable(res, label);
   }
-});
+}
 
-// Static pages sitemap — homepage only. The country selector is a useful UI
-// route, but the stronger country hubs already provide the indexable content.
-router.get('/sitemap-static.xml', (_req: Request, res: Response) => {
-  const xml = renderUrlset(getStaticSitemapUrls());
+export function createSitemapRouter(
+  dataSources: Partial<SitemapDataSources> = {},
+  state: SitemapState = { listings: null, browse: null },
+): Router {
+  const router = Router();
+  const getListingUrls = dataSources.getListingUrls || getListingSitemapUrls;
+  const getBrowseUrls = dataSources.getBrowseUrls || getBrowseSitemapUrls;
 
-  res.set('Content-Type', 'application/xml');
-  res.send(xml);
-});
+  // Root sitemap — a normal URL sitemap so Search Console reports discovered
+  // pages directly. The split sitemaps below remain available for inspection and
+  // future growth, but the catalog is currently small enough for one sitemap.
+  router.get('/sitemap.xml', async (_req: Request, res: Response) => {
+    return sendGeneratedSitemap(res, 'Root', async () => {
+      const [listingUrls, browseUrls] = await Promise.all([
+        getListingUrls(),
+        getBrowseUrls(),
+      ]);
+      return renderUrlset([
+        ...getStaticSitemapUrls(),
+        ...listingUrls,
+        ...browseUrls,
+      ]);
+    });
+  });
 
-// Listings sitemap
-router.get('/sitemap-listings.xml', async (_req: Request, res: Response) => {
-  try {
-    if (listingsSitemapCache && Date.now() - listingsSitemapCache.timestamp < CACHE_TTL) {
-      res.set('Content-Type', 'application/xml');
-      return res.send(listingsSitemapCache.xml);
-    }
-
-    const xml = renderUrlset(await getListingSitemapUrls());
-
-    listingsSitemapCache = { xml, timestamp: Date.now() };
-
-    res.set('Content-Type', 'application/xml');
-    res.send(xml);
-  } catch (error) {
-    console.error('Sitemap generation error:', error);
-    res.status(500).send('Error generating sitemap');
-  }
-});
-
-// Browse pages sitemap — with lastmod from latest listing per country
-router.get('/sitemap-browse.xml', async (_req: Request, res: Response) => {
-  try {
-    if (browseSitemapCache && Date.now() - browseSitemapCache.timestamp < CACHE_TTL) {
-      res.set('Content-Type', 'application/xml');
-      return res.send(browseSitemapCache.xml);
-    }
-
-    const xml = renderUrlset(await getBrowseSitemapUrls());
-
-    browseSitemapCache = { xml, timestamp: Date.now() };
+  // Static pages sitemap — homepage only. The country selector is a useful UI
+  // route, but the stronger country hubs already provide the indexable content.
+  router.get('/sitemap-static.xml', (_req: Request, res: Response) => {
+    const xml = renderUrlset(getStaticSitemapUrls());
 
     res.set('Content-Type', 'application/xml');
     res.send(xml);
-  } catch (error) {
-    console.error('Browse sitemap generation error:', error);
-    res.status(500).send('Error generating sitemap');
-  }
-});
+  });
 
-export default router;
+  router.get('/sitemap-listings.xml', async (_req: Request, res: Response) => {
+    return sendGeneratedSitemap(res, 'Listing', async () => {
+      if (state.listings && Date.now() - state.listings.timestamp < CACHE_TTL) {
+        return state.listings.xml;
+      }
+
+      const xml = renderUrlset(await getListingUrls());
+      state.listings = { xml, timestamp: Date.now() };
+      return xml;
+    });
+  });
+
+  router.get('/sitemap-browse.xml', async (_req: Request, res: Response) => {
+    return sendGeneratedSitemap(res, 'Browse', async () => {
+      if (state.browse && Date.now() - state.browse.timestamp < CACHE_TTL) {
+        return state.browse.xml;
+      }
+
+      const xml = renderUrlset(await getBrowseUrls());
+      state.browse = { xml, timestamp: Date.now() };
+      return xml;
+    });
+  });
+
+  return router;
+}
+
+export default createSitemapRouter({}, defaultSitemapState);

@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 through 6 complete; Milestone 7 in validation
+Status: implementation in progress; Milestones 0 through 7 complete; Milestone 8 in validation
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -397,6 +397,8 @@ Acceptance criteria:
 
 ### Milestone 7: Add public legacy-listing behavior
 
+Implementation note (December 19, 2026): deployed and production-validated without activating any recovered record. `scraped` and `legacy` records share a fail-closed claim policy; retired records cannot enter the claim flow. Browser and crawler presentation now share the server-owned current-trust decision, authoritative `seoIndexable`/`canonicalPath`, historical-data disclosure, honest content and verification dates, correction path, specific legacy label, and English `alternateName`. The sampled browser and Googlebot listing responses were byte-identical with matching title, canonical, robots, and H1. A post-deployment aggregate report on the deployed image reconfirmed 51 inactive `UNVERIFIED` listings, 47 photos, and all 59 routes still `PENDING`.
+
 Tasks:
 
 - Treat both `scraped` and `legacy` records as claimable unclaimed listings.
@@ -417,6 +419,8 @@ Acceptance criteria:
 - Verified pages have one self-canonical and one consistent robots decision.
 
 ### Milestone 8: Fix failure semantics and monitoring
+
+Implementation note (December 19, 2026): implementation is in validation. The server now has independent liveness and bounded database readiness semantics; dynamic metadata and sitemap failures fail closed with generic, non-cacheable 503 responses; and synthetic failure tests cover timeout, rejected database probes, private-detail suppression, and partial-sitemap prevention. Deployment verification and a scheduled six-hour canary compare browser and Googlebot identity, validate database-backed content and sitemap semantics, reject identical successful bodies, and wait for CloudFront invalidation. Terraform defines runtime log, ALB target, and CloudFront 5xx alarms. Alarm delivery remains intentionally unbound until an operator-owned SNS destination is confirmed; the unrelated marketing topic is not reused.
 
 API tasks:
 

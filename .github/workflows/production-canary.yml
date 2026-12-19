@@ -1,0 +1,31 @@
+name: PersianPages Production Content Canary
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: persianpages-production-canary
+  cancel-in-progress: false
+
+jobs:
+  content-canary:
+    name: Check rendered production content
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify browser, Googlebot, database, and sitemap behavior
+        run: node scripts/production-smoke.mjs
