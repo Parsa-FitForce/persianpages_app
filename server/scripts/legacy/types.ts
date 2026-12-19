@@ -1,5 +1,6 @@
 export const LEGACY_SOURCE = 'persianpages.com' as const;
-export const DEFAULT_IMPORT_BATCH = 'persianpages-v1-2023-08-31';
+export const DEFAULT_IMPORT_BATCH = 'persianpages-diaspora-v1-2023-08-31';
+export const EXCLUDED_LEGACY_COUNTRY_CODES = ['IR'] as const;
 
 export const LEGACY_TABLES = [
   'LISTINGS',
@@ -32,6 +33,25 @@ export interface LegacyCategory {
   legacyId: number;
   nameEn: string;
   nameFa: string;
+}
+
+export const MODERN_CATEGORY_SLUGS = [
+  'restaurant',
+  'grocery',
+  'services',
+  'real-estate',
+  'legal',
+  'medical',
+  'beauty',
+  'automotive',
+  'education',
+  'financial',
+] as const;
+
+export type ModernCategorySlug = (typeof MODERN_CATEGORY_SLUGS)[number];
+
+export interface LegacyPrimaryCategory extends LegacyCategory {
+  modernCategorySlug: ModernCategorySlug;
 }
 
 export interface LegacyCity {
@@ -85,7 +105,7 @@ export interface LegacyListingManifestRecord {
   city: LegacyCity;
   latitude: number | null;
   longitude: number | null;
-  primaryCategory: LegacyCategory;
+  primaryCategory: LegacyPrimaryCategory;
   additionalCategories: LegacyCategory[];
   legacyAlias: string | null;
   legacyAddedAt: string | null;
@@ -97,28 +117,35 @@ export interface LegacyListingManifestRecord {
 
 export interface LegacyExtractionCounts {
   listingRows: number;
-  approvedListings: number;
-  uniqueApprovedLegacyIds: number;
-  sitemapIds: number;
-  sitemapIdsMatched: number;
-  iranListings: number;
-  distinctIranCities: number;
-  usedPrimaryCategories: number;
+  sourceApprovedListings: number;
+  excludedListings: number;
+  selectedListings: number;
+  uniqueSelectedLegacyIds: number;
+  sourceSitemapIds: number;
+  sourceSitemapIdsMatched: number;
+  selectedSitemapIds: number;
+  selectedSitemapIdsMatched: number;
+  selectedPrimaryCategories: number;
   imageRows: number;
-  approvedImageRows: number;
-  approvedListingsWithImages: number;
+  selectedImageRows: number;
+  selectedListingsWithImageRows: number;
+  selectedListingsWithImages: number;
   acceptedImages: number;
   rejectedImages: number;
   deduplicatedImages: number;
 }
 
 export interface LegacyManifest {
-  schemaVersion: 1;
+  schemaVersion: 2;
   batchId: string;
   source: {
     site: typeof LEGACY_SOURCE;
     dumpSha256: string;
     sitemapSha256: string;
+  };
+  selection: {
+    status: 'approved';
+    excludedCountryCodes: string[];
   };
   counts: LegacyExtractionCounts;
   sitemapLegacyIds: number[];
@@ -127,48 +154,71 @@ export interface LegacyManifest {
 
 export interface LegacyExpectedCounts {
   listingRows: number;
-  approvedListings: number;
-  uniqueApprovedLegacyIds: number;
-  sitemapIds: number;
-  sitemapIdsMatched: number;
-  iranListings: number;
-  distinctIranCities: number;
-  usedPrimaryCategories: number;
+  sourceApprovedListings: number;
+  excludedListings: number;
+  selectedListings: number;
+  uniqueSelectedLegacyIds: number;
+  sourceSitemapIds: number;
+  sourceSitemapIdsMatched: number;
+  selectedSitemapIds: number;
+  selectedSitemapIdsMatched: number;
+  selectedPrimaryCategories: number;
   imageRows: number;
-  approvedImageRows: number;
-  approvedListingsWithImages: number;
+  selectedImageRows: number;
+  selectedListingsWithImageRows: number;
+  selectedListingsWithImages: number;
+  acceptedImages: number;
+  rejectedImages: number;
+  deduplicatedImages: number;
 }
 
 export const EXPECTED_LEGACY_COUNTS: LegacyExpectedCounts = {
   listingRows: 672,
-  approvedListings: 424,
-  uniqueApprovedLegacyIds: 424,
-  sitemapIds: 424,
-  sitemapIdsMatched: 424,
-  iranListings: 373,
-  distinctIranCities: 24,
-  usedPrimaryCategories: 81,
+  sourceApprovedListings: 424,
+  excludedListings: 373,
+  selectedListings: 51,
+  uniqueSelectedLegacyIds: 51,
+  sourceSitemapIds: 424,
+  sourceSitemapIdsMatched: 424,
+  selectedSitemapIds: 51,
+  selectedSitemapIdsMatched: 51,
+  selectedPrimaryCategories: 32,
   imageRows: 585,
-  approvedImageRows: 357,
-  approvedListingsWithImages: 170,
+  selectedImageRows: 47,
+  selectedListingsWithImageRows: 20,
+  selectedListingsWithImages: 20,
+  acceptedImages: 47,
+  rejectedImages: 0,
+  deduplicatedImages: 0,
 };
 
 export interface LegacySafeReport {
-  schemaVersion: 1;
+  schemaVersion: 2;
   batchId: string;
   source: {
     site: typeof LEGACY_SOURCE;
     dumpSha256: string;
     sitemapSha256: string;
   };
+  selection: {
+    status: 'approved';
+    excludedCountryCodes: string[];
+  };
   manifestSha256: string;
   counts: LegacyExtractionCounts;
   countries: Array<{ code: string; nameEn: string; nameFa: string; count: number }>;
-  iranCities: Array<{ slug: string; nameEn: string; nameFa: string; count: number }>;
+  cities: Array<{
+    countryCode: string;
+    slug: string;
+    nameEn: string;
+    nameFa: string;
+    count: number;
+  }>;
   primaryCategories: Array<{
     legacyId: number;
     nameEn: string;
     nameFa: string;
+    modernCategorySlug: ModernCategorySlug;
     count: number;
   }>;
   imageRoles: Array<{ role: LegacyImageRole; count: number }>;

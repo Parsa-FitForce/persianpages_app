@@ -87,6 +87,10 @@ export function getLocalBusinessSchema(listing: Listing) {
     url: listingUrl,
     mainEntityOfPage: listingUrl,
     inLanguage: 'fa',
+    ...(listing.legacyCategoryLabel && {
+      keywords: [listing.legacyCategoryLabel],
+      additionalType: listing.legacyCategoryLabel,
+    }),
     address: {
       '@type': 'PostalAddress',
       streetAddress: listing.address,

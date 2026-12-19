@@ -12,7 +12,7 @@ const prisma = new PrismaClient();
 const SITE_URL = 'https://persianpages.com';
 
 // Country/city data for browse sitemap (mirrors client locations.ts)
-const BROWSE_COUNTRIES = [
+export const BROWSE_COUNTRIES = [
   { code: 'us', nameEn: 'United States' },
   { code: 'ca', nameEn: 'Canada' },
   { code: 'de', nameEn: 'Germany' },
@@ -36,14 +36,14 @@ const BROWSE_COUNTRIES = [
 ];
 
 // Persian country names used in DB
-const COUNTRY_NAMES: Record<string, string> = {
+export const COUNTRY_NAMES: Record<string, string> = {
   us: 'آمریکا', ca: 'کانادا', de: 'آلمان', ae: 'امارات', tr: 'ترکیه',
   gb: 'انگلستان', se: 'سوئد', au: 'استرالیا', fr: 'فرانسه', nl: 'هلند',
   at: 'اتریش', it: 'ایتالیا', es: 'اسپانیا', no: 'نروژ', dk: 'دانمارک',
   be: 'بلژیک', ch: 'سوئیس', nz: 'نیوزیلند', jp: 'ژاپن', my: 'مالزی',
 };
 
-const BROWSE_CITIES: { nameEn: string; country: string }[] = [
+export const BROWSE_CITIES: { nameEn: string; country: string }[] = [
   { nameEn: 'Los Angeles', country: 'us' }, { nameEn: 'Beverly Hills', country: 'us' },
   { nameEn: 'Irvine', country: 'us' }, { nameEn: 'New York', country: 'us' },
   { nameEn: 'Washington DC', country: 'us' }, { nameEn: 'Houston', country: 'us' },
@@ -66,6 +66,7 @@ const BROWSE_CITIES: { nameEn: string; country: string }[] = [
   { nameEn: 'Ottawa', country: 'ca' }, { nameEn: 'Edmonton', country: 'ca' },
   { nameEn: 'Winnipeg', country: 'ca' }, { nameEn: 'Richmond Hill', country: 'ca' },
   { nameEn: 'North York', country: 'ca' }, { nameEn: 'Markham', country: 'ca' },
+  { nameEn: 'Vaughan', country: 'ca' },
   { nameEn: 'Berlin', country: 'de' }, { nameEn: 'Munich', country: 'de' },
   { nameEn: 'Frankfurt', country: 'de' }, { nameEn: 'Hamburg', country: 'de' },
   { nameEn: 'Cologne', country: 'de' }, { nameEn: 'Dusseldorf', country: 'de' },
@@ -249,7 +250,7 @@ async function getBrowseSitemapUrls(): Promise<SitemapUrl[]> {
 
   for (const listing of canonicalListings) {
     const countryCode = countryCodeFromFa(listing.country);
-    const citySlug = citySlugFromFa(listing.city);
+    const citySlug = citySlugFromFa(listing.city, countryCode || undefined);
     const contentDate = listing.contentUpdatedAt || listing.updatedAt;
     if (!countryCode) continue;
 

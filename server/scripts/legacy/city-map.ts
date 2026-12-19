@@ -8,7 +8,7 @@ const COUNTRY_MAP: Record<string, LegacyCountry> = {
   CA: { code: 'CA', slug: 'ca', nameEn: 'Canada', nameFa: 'کانادا' },
   AE: { code: 'AE', slug: 'ae', nameEn: 'United Arab Emirates', nameFa: 'امارات متحده عربی' },
   DE: { code: 'DE', slug: 'de', nameEn: 'Germany', nameFa: 'آلمان' },
-  GB: { code: 'GB', slug: 'gb', nameEn: 'United Kingdom', nameFa: 'بریتانیا' },
+  GB: { code: 'GB', slug: 'gb', nameEn: 'United Kingdom', nameFa: 'انگلستان' },
   SE: { code: 'SE', slug: 'se', nameEn: 'Sweden', nameFa: 'سوئد' },
   FR: { code: 'FR', slug: 'fr', nameEn: 'France', nameFa: 'فرانسه' },
   UN: { code: 'UN', slug: 'world', nameEn: 'Worldwide', nameFa: 'جهان' },
@@ -25,6 +25,31 @@ const CITY_OVERRIDES: Record<string, CityOverride> = {
     nameEn: 'Bandar Abbas',
     nameFa: 'بندرعباس',
     slug: 'bandar-abbas',
+  },
+  'US:los angeles': {
+    nameEn: 'Los Angeles',
+    nameFa: 'لس‌آنجلس',
+    slug: 'los-angeles',
+  },
+  'US:new york': {
+    nameEn: 'New York',
+    nameFa: 'نیویورک',
+    slug: 'new-york',
+  },
+  'CA:vancouver': {
+    nameEn: 'Vancouver',
+    nameFa: 'ونکوور',
+    slug: 'vancouver',
+  },
+  'CA:richmond hill': {
+    nameEn: 'Richmond Hill',
+    nameFa: 'ریچموند‌هیل',
+    slug: 'richmond-hill',
+  },
+  'CA:vaughan': {
+    nameEn: 'Vaughan',
+    nameFa: 'وان',
+    slug: 'vaughan',
   },
 };
 

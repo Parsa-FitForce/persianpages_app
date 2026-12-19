@@ -38,6 +38,7 @@ router.get('/', optionalAuth, async (req: Request, res: Response) => {
       where.OR = [
         { title: { contains: search as string, mode: 'insensitive' } },
         { description: { contains: search as string, mode: 'insensitive' } },
+        { legacyCategoryLabel: { contains: search as string, mode: 'insensitive' } },
       ];
     }
 

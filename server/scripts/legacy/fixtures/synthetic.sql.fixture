@@ -6,20 +6,25 @@ INSERT INTO `USERS` (`username`, `password`) VALUES
 ('excluded-user-value', 'excluded-password-value');
 
 INSERT INTO `BUSINESS_CATEGORIES` (`bus_cat_id`, `bus_cat_name`, `bus_cat_name_fa`) VALUES
-(1, 'Restaurant', 'رستوران'),
-(2, 'Legal Services', 'خدمات حقوقی');
+(1, 'Iran-only unmapped category', 'دسته حذف‌شده ایران'),
+(15, 'Translation and official documents', 'ترجمه و اسناد رسمی'),
+(39, 'Restaurant', 'رستوران');
 
 INSERT INTO `CITIES` (`city_name`, `city_name_fa`, `country_code`, `parent_city_name`, `parent_city_name_fa`) VALUES
-('Bandar Abass', 'بندر عباس', 'IR', NULL, NULL);
+('Bandar Abass', 'بندر عباس', 'IR', NULL, NULL),
+('Toronto', 'تورنتو', 'CA', NULL, NULL);
 
 INSERT INTO `COUNTIRIES` (`country_name`, `country_name_fa`, `country_code`, `flag_image`, `menu_order`, `url_name`) VALUES
-('Iran', 'ایران', 'IR', NULL, 1, 'iran');
+('Iran', 'ایران', 'IR', NULL, 1, 'iran'),
+('Canada', 'کانادا', 'CA', NULL, 2, 'canada');
 
 INSERT INTO `IMAGES` (`image`, `image_tn`, `image_caption`, `image_type`, `image_seq_number`, `listing_id`) VALUES
 (0x89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082, NULL, NULL, 'logo', 1, 101),
-(0x6e6f742d616e2d696d616765, NULL, NULL, 'photo', 1, 103);
+(0x6e6f742d616e2d696d616765, NULL, NULL, 'photo', 1, 103),
+(0x89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082, NULL, NULL, 'logo', 1, 104);
 
 INSERT INTO `LISTINGS` (`username`, `listing_id`, `business_name`, `contact_person_name`, `phone_number_1`, `phone_number_1_ext`, `phone_number_2`, `phone_number_2_ext`, `website`, `email`, `description`, `business_name_f`, `unit_no`, `address`, `zip`, `city_name`, `country_code`, `latitude`, `longitude`, `bus_cat_id1`, `bus_cat_id2`, `bus_cat_id3`, `bus_cat_id4`, `bus_cat_id5`, `additional_bus_cat`, `status`, `url`, `date_added`, `date_updated`, `fax`, `business_name_en`, `description_en`) VALUES
-('excluded-user-one', 101, 'Darya\'s Cafe', 'excluded-contact-one', 'excluded-phone-one', NULL, NULL, NULL, 'excluded-website-one', 'excluded-email-one', 'Line one\nLine two', 'كافه دريا', NULL, 'excluded-address-one', NULL, 'Bandar Abass', 'IR', 27.1832, 56.2666, 1, 2, NULL, NULL, NULL, NULL, 'approved', 'darya-cafe', '2019-01-02', '2021-03-04', NULL, 'Darya Cafe', NULL),
-('excluded-user-two', 102, 'Pending Business', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Bandar Abass', 'IR', NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, 'pending', NULL, NULL, NULL, NULL, NULL, NULL),
-('excluded-user-three', 103, 'Darya Cafe', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'كافه دريا', NULL, NULL, NULL, 'Bandar Abass', 'IR', NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, 'approved', NULL, NULL, NULL, NULL, 'Darya Cafe', NULL);
+('excluded-user-one', 101, 'Darya\'s Cafe', 'excluded-contact-one', 'excluded-phone-one', NULL, NULL, NULL, 'excluded-website-one', 'excluded-email-one', 'Line one\nLine two', 'كافه دريا', NULL, 'excluded-address-one', NULL, 'Toronto', 'CA', 43.6532, -79.3832, 39, 15, NULL, NULL, NULL, NULL, 'approved', 'darya-cafe', '2019-01-02', '2021-03-04', NULL, 'Darya Cafe', NULL),
+('excluded-user-two', 102, 'Pending Business', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Toronto', 'CA', NULL, NULL, 39, NULL, NULL, NULL, NULL, NULL, 'pending', NULL, NULL, NULL, NULL, NULL, NULL),
+('excluded-user-three', 103, 'Darya Cafe', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'كافه دريا', NULL, NULL, NULL, 'Toronto', 'CA', NULL, NULL, 39, NULL, NULL, NULL, NULL, NULL, 'approved', NULL, NULL, NULL, NULL, 'Darya Cafe', NULL),
+('excluded-user-four', 104, 'Iran-only business', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'کسب‌وکار ایران', NULL, NULL, NULL, 'Bandar Abass', 'IR', NULL, NULL, 1, NULL, NULL, NULL, NULL, NULL, 'approved', NULL, NULL, NULL, NULL, 'Iran-only business', NULL);

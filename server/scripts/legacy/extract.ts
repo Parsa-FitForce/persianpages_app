@@ -1,6 +1,11 @@
 import { mkdir, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildCategoryMap, categoryFromDumpRow, resolveCategory } from './category-map.js';
+import {
+  buildCategoryMap,
+  categoryFromDumpRow,
+  resolveCategory,
+  resolvePrimaryCategory,
+} from './category-map.js';
 import { buildCityMap, cityFromDumpRow, resolveCity, resolveCountry } from './city-map.js';
 import { normalizeImageRole, sanitizeLegacyImage } from './image-extractor.js';
 import {
@@ -20,6 +25,7 @@ import { assertSafeReport, buildSafeReport, serializeDeterministically, sha256Te
 import { readLegacySitemap } from './sitemap-reader.js';
 import {
   DEFAULT_IMPORT_BATCH,
+  EXCLUDED_LEGACY_COUNTRY_CODES,
   LEGACY_SOURCE,
   type LegacyCategory,
   type LegacyCity,
@@ -128,7 +134,7 @@ function resolveListing(
   if (primaryCategoryId == null) {
     throw new Error(`Listing ${raw.legacyRecordId} has no primary legacy category`);
   }
-  const primaryCategory = resolveCategory(primaryCategoryId, categoryMap);
+  const primaryCategory = resolvePrimaryCategory(primaryCategoryId, categoryMap);
   const additionalCategoryIds = [...new Set(raw.categoryIds.slice(1).filter((id): id is number => id != null))]
     .filter((id) => id !== primaryCategoryId);
   const additionalCategories = additionalCategoryIds.map((id) => resolveCategory(id, categoryMap));
@@ -236,7 +242,13 @@ export async function extractLegacyData(options: ExtractLegacyOptions): Promise<
 
   const categoryMap = buildCategoryMap(categories);
   const cityMap = buildCityMap(cities);
-  const resolvedListings = rawApprovedListings
+  const sourceApprovedIds = new Set(rawApprovedListings.map((listing) => listing.legacyRecordId));
+  const excludedCountryCodes = new Set<string>(EXCLUDED_LEGACY_COUNTRY_CODES);
+  const selectedRawListings = rawApprovedListings.filter((listing) => {
+    const country = resolveCountry(listing.countryCode);
+    return !excludedCountryCodes.has(country.code);
+  });
+  const resolvedListings = selectedRawListings
     .map((listing) => resolveListing(listing, categoryMap, cityMap))
     .sort((a, b) => a.legacyRecordId - b.legacyRecordId);
   const slugs = assignDeterministicSlugs(resolvedListings);
@@ -248,14 +260,22 @@ export async function extractLegacyData(options: ExtractLegacyOptions): Promise<
     archivePath: options.archivePath,
     archiveEntry: options.archiveEntry,
   });
-  const sitemapIdsMatched = sitemap.ids.filter((id) => approvedIds.has(id)).length;
+  const sourceSitemapIds = new Set(sitemap.ids);
+  const sourceSitemapIdsMatched = sitemap.ids.filter((id) => sourceApprovedIds.has(id)).length;
+  const sourceSitemapParity = sourceSitemapIds.size === sourceApprovedIds.size
+    && [...sourceSitemapIds].every((id) => sourceApprovedIds.has(id));
+  if (!sourceSitemapParity) {
+    throw new Error('Approved source listings and the historical sitemap do not match exactly');
+  }
+  const selectedSitemapLegacyIds = sitemap.ids.filter((id) => approvedIds.has(id));
+  const selectedSitemapIdsMatched = selectedSitemapLegacyIds.length;
 
   progress('Streaming and sanitizing approved listing images');
   const imagesByListing = new Map<number, LegacyImageAsset[]>();
   const rawImageListingIds = new Set<number>();
   const dedupe = new Set<string>();
   let imageRows = 0;
-  let approvedImageRows = 0;
+  let selectedImageRows = 0;
   let acceptedImages = 0;
   let rejectedImages = 0;
   let deduplicatedImages = 0;
@@ -268,7 +288,7 @@ export async function extractLegacyData(options: ExtractLegacyOptions): Promise<
       imageRows += 1;
       const listingId = parseRequiredInteger(text(row, 'listing_id'), 'IMAGES.listing_id');
       if (!approvedIds.has(listingId)) return;
-      approvedImageRows += 1;
+      selectedImageRows += 1;
       rawImageListingIds.add(listingId);
       const sequence = parseRequiredInteger(text(row, 'image_seq_number'), 'IMAGES.image_seq_number');
       const role = normalizeImageRole(text(row, 'image_type'));
@@ -312,33 +332,39 @@ export async function extractLegacyData(options: ExtractLegacyOptions): Promise<
   ) {
     throw new Error('Legacy image output contains missing or stale files');
   }
-  const iranListings = listings.filter((listing) => listing.country.code === 'IR');
   const counts: LegacyExtractionCounts = {
     listingRows,
-    approvedListings: listings.length,
-    uniqueApprovedLegacyIds: approvedIds.size,
-    sitemapIds: sitemap.ids.length,
-    sitemapIdsMatched,
-    iranListings: iranListings.length,
-    distinctIranCities: new Set(iranListings.map((listing) => listing.city.slug)).size,
-    usedPrimaryCategories: new Set(listings.map((listing) => listing.primaryCategory.legacyId)).size,
+    sourceApprovedListings: rawApprovedListings.length,
+    excludedListings: rawApprovedListings.length - listings.length,
+    selectedListings: listings.length,
+    uniqueSelectedLegacyIds: approvedIds.size,
+    sourceSitemapIds: sitemap.ids.length,
+    sourceSitemapIdsMatched,
+    selectedSitemapIds: selectedSitemapLegacyIds.length,
+    selectedSitemapIdsMatched,
+    selectedPrimaryCategories: new Set(listings.map((listing) => listing.primaryCategory.legacyId)).size,
     imageRows,
-    approvedImageRows,
-    approvedListingsWithImages: rawImageListingIds.size,
+    selectedImageRows,
+    selectedListingsWithImageRows: rawImageListingIds.size,
+    selectedListingsWithImages: listings.filter((listing) => listing.images.length > 0).length,
     acceptedImages,
     rejectedImages,
     deduplicatedImages,
   };
   const manifest: LegacyManifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     batchId: options.batchId || DEFAULT_IMPORT_BATCH,
     source: {
       site: LEGACY_SOURCE,
       dumpSha256: firstPass.sourceSha256,
       sitemapSha256: sitemap.sha256,
     },
+    selection: {
+      status: 'approved',
+      excludedCountryCodes: [...EXCLUDED_LEGACY_COUNTRY_CODES],
+    },
     counts,
-    sitemapLegacyIds: sitemap.ids,
+    sitemapLegacyIds: selectedSitemapLegacyIds,
     listings,
   };
 

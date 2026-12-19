@@ -30,8 +30,8 @@ test('streaming reader parses allowlisted rows and never emits excluded tables',
     },
   });
 
-  assert.equal(summary.rowsByTable.LISTINGS, 3);
-  assert.equal(summary.rowsByTable.IMAGES, 2);
+  assert.equal(summary.rowsByTable.LISTINGS, 4);
+  assert.equal(summary.rowsByTable.IMAGES, 3);
   assert.equal(emitted.some((row) => String(row.table).startsWith('AD_')), false);
   const firstListing = emitted.find((row) => row.table === 'LISTINGS');
   assert.ok(firstListing);
@@ -86,12 +86,18 @@ test('extractor is deterministic, rejects bad images, and emits an aggregate-onl
     const second = await run('second');
     assert.equal(first.manifestSha256, second.manifestSha256);
     assert.equal(first.manifestText, second.manifestText);
-    assert.equal(first.manifest.counts.listingRows, 3);
-    assert.equal(first.manifest.counts.approvedListings, 2);
+    assert.equal(first.manifest.counts.listingRows, 4);
+    assert.equal(first.manifest.counts.sourceApprovedListings, 3);
+    assert.equal(first.manifest.counts.excludedListings, 1);
+    assert.equal(first.manifest.counts.selectedListings, 2);
     assert.equal(first.manifest.counts.acceptedImages, 1);
     assert.equal(first.manifest.counts.rejectedImages, 1);
     assert.equal(first.manifest.listings[0].title, 'کافه دریا');
-    assert.equal(first.manifest.listings[0].city.nameEn, 'Bandar Abbas');
+    assert.equal(first.manifest.listings[0].city.nameEn, 'Toronto');
+    assert.equal(first.manifest.listings[0].primaryCategory.modernCategorySlug, 'restaurant');
+    assert.deepEqual(first.manifest.selection.excludedCountryCodes, ['IR']);
+    assert.equal(first.manifest.listings.some((listing) => listing.country.code === 'IR'), false);
+    assert.deepEqual(first.manifest.sitemapLegacyIds, [101, 103]);
     assert.notEqual(first.manifest.listings[0].slugCandidate, first.manifest.listings[1].slugCandidate);
     assertSafeReport(first.report);
     const reportText = JSON.stringify(first.report);
@@ -101,6 +107,12 @@ test('extractor is deterministic, rejects bad images, and emits an aggregate-onl
     assert.throws(
       () => validateManifest(tampered, { strictExpectedCounts: false }),
       /allowlisted shape/,
+    );
+    const leakedIran = structuredClone(first.manifest);
+    leakedIran.listings[0].country.code = 'IR';
+    assert.throws(
+      () => validateManifest(leakedIran, { strictExpectedCounts: false }),
+      /excluded country/,
     );
   } finally {
     await rm(temp, { recursive: true, force: true });

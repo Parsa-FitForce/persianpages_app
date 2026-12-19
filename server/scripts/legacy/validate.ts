@@ -2,7 +2,9 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { assertSafeReport, expectedCountsMatch } from './report.js';
 import {
+  EXCLUDED_LEGACY_COUNTRY_CODES,
   EXPECTED_LEGACY_COUNTS,
+  MODERN_CATEGORY_SLUGS,
   type LegacyExpectedCounts,
   type LegacyManifest,
   type LegacySafeReport,
@@ -27,10 +29,11 @@ function assertExactKeys(value: unknown, expected: readonly string[], label: str
 }
 
 const COUNT_KEYS = [
-  'listingRows', 'approvedListings', 'uniqueApprovedLegacyIds', 'sitemapIds',
-  'sitemapIdsMatched', 'iranListings', 'distinctIranCities', 'usedPrimaryCategories',
-  'imageRows', 'approvedImageRows', 'approvedListingsWithImages', 'acceptedImages',
-  'rejectedImages', 'deduplicatedImages',
+  'listingRows', 'sourceApprovedListings', 'excludedListings', 'selectedListings',
+  'uniqueSelectedLegacyIds', 'sourceSitemapIds', 'sourceSitemapIdsMatched',
+  'selectedSitemapIds', 'selectedSitemapIdsMatched', 'selectedPrimaryCategories',
+  'imageRows', 'selectedImageRows', 'selectedListingsWithImageRows',
+  'selectedListingsWithImages', 'acceptedImages', 'rejectedImages', 'deduplicatedImages',
 ] as const;
 
 const LISTING_KEYS = [
@@ -46,15 +49,41 @@ export function validateManifest(
   manifest: LegacyManifest,
   options: { strictExpectedCounts?: boolean; expected?: LegacyExpectedCounts } = {},
 ): LegacyValidationResult {
-  assertExactKeys(manifest, ['schemaVersion', 'batchId', 'source', 'counts', 'sitemapLegacyIds', 'listings'], 'Manifest');
+  assertExactKeys(
+    manifest,
+    ['schemaVersion', 'batchId', 'source', 'selection', 'counts', 'sitemapLegacyIds', 'listings'],
+    'Manifest',
+  );
   assertExactKeys(manifest.source, ['site', 'dumpSha256', 'sitemapSha256'], 'Manifest source');
+  assertExactKeys(manifest.selection, ['status', 'excludedCountryCodes'], 'Manifest selection');
   assertExactKeys(manifest.counts, COUNT_KEYS, 'Manifest counts');
-  if (manifest.schemaVersion !== 1) throw new Error('Unsupported legacy manifest schema');
+  if (manifest.schemaVersion !== 2) throw new Error('Unsupported legacy manifest schema');
   if (!manifest.batchId || !manifest.source.dumpSha256 || !manifest.source.sitemapSha256) {
     throw new Error('Legacy manifest is missing source provenance');
   }
-  if (manifest.listings.length !== manifest.counts.approvedListings) {
-    throw new Error('Approved listing count does not match manifest rows');
+  if (
+    manifest.selection.status !== 'approved'
+    || JSON.stringify(manifest.selection.excludedCountryCodes) !== JSON.stringify(EXCLUDED_LEGACY_COUNTRY_CODES)
+  ) {
+    throw new Error('Legacy manifest selection policy is not the diaspora-only allowlist');
+  }
+  if (manifest.listings.length !== manifest.counts.selectedListings) {
+    throw new Error('Selected listing count does not match manifest rows');
+  }
+  if (
+    manifest.counts.sourceApprovedListings
+    !== manifest.counts.selectedListings + manifest.counts.excludedListings
+  ) {
+    throw new Error('Source, selected, and excluded listing counts are inconsistent');
+  }
+  if (
+    manifest.counts.selectedImageRows
+    !== manifest.counts.acceptedImages
+      + manifest.counts.rejectedImages
+      + manifest.counts.deduplicatedImages
+    || manifest.counts.selectedListingsWithImageRows > manifest.counts.selectedListings
+  ) {
+    throw new Error('Selected image outcome counts are inconsistent');
   }
 
   const ids = new Set<number>();
@@ -69,7 +98,7 @@ export function validateManifest(
     );
     assertExactKeys(
       listing.primaryCategory,
-      ['legacyId', 'nameEn', 'nameFa'],
+      ['legacyId', 'nameEn', 'nameFa', 'modernCategorySlug'],
       `Listing ${listing.legacyRecordId} primary category`,
     );
     listing.additionalCategories.forEach((category, index) => assertExactKeys(
@@ -81,6 +110,12 @@ export function validateManifest(
       throw new Error(`Duplicate approved legacy ID ${listing.legacyRecordId}`);
     }
     ids.add(listing.legacyRecordId);
+    if (manifest.selection.excludedCountryCodes.includes(listing.country.code)) {
+      throw new Error(`Listing ${listing.legacyRecordId} belongs to an excluded country`);
+    }
+    if (!MODERN_CATEGORY_SLUGS.includes(listing.primaryCategory.modernCategorySlug)) {
+      throw new Error(`Listing ${listing.legacyRecordId} has an invalid modern category mapping`);
+    }
     if (!listing.title || !listing.country.code || !listing.city.slug || !listing.primaryCategory.nameFa) {
       throw new Error(`Listing ${listing.legacyRecordId} is missing a deterministic required field`);
     }
@@ -106,9 +141,39 @@ export function validateManifest(
     throw new Error('Manifest contains duplicate sitemap IDs');
   }
   const sitemapParity = sitemapIds.size === ids.size && [...sitemapIds].every((id) => ids.has(id));
-  if (!sitemapParity) throw new Error('Approved listings and old sitemap IDs do not match exactly');
-  if (manifest.counts.uniqueApprovedLegacyIds !== ids.size) {
-    throw new Error('Unique approved ID count is inconsistent');
+  if (!sitemapParity) throw new Error('Selected listings and selected sitemap IDs do not match exactly');
+  if (manifest.counts.uniqueSelectedLegacyIds !== ids.size) {
+    throw new Error('Unique selected ID count is inconsistent');
+  }
+  if (
+    manifest.counts.selectedSitemapIds !== sitemapIds.size
+    || manifest.counts.selectedSitemapIdsMatched !== ids.size
+  ) {
+    throw new Error('Selected sitemap counts are inconsistent');
+  }
+  if (
+    manifest.counts.sourceSitemapIds !== manifest.counts.sourceSitemapIdsMatched
+    || manifest.counts.sourceSitemapIds !== manifest.counts.sourceApprovedListings
+  ) {
+    throw new Error('Source sitemap parity counts are inconsistent');
+  }
+  const primaryCategoryCount = new Set(
+    manifest.listings.map((listing) => listing.primaryCategory.legacyId),
+  ).size;
+  if (manifest.counts.selectedPrimaryCategories !== primaryCategoryCount) {
+    throw new Error('Selected primary category count is inconsistent');
+  }
+  const manifestImageCount = manifest.listings.reduce(
+    (total, listing) => total + listing.images.length,
+    0,
+  );
+  const listingsWithImages = manifest.listings.filter((listing) => listing.images.length > 0).length;
+  if (
+    manifest.counts.acceptedImages !== manifestImageCount
+    || manifest.counts.selectedListingsWithImages !== listingsWithImages
+    || manifest.counts.selectedListingsWithImageRows < listingsWithImages
+  ) {
+    throw new Error('Selected manifest image counts are inconsistent');
   }
 
   const expected = options.expected ?? EXPECTED_LEGACY_COUNTS;

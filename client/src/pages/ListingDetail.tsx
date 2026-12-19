@@ -267,6 +267,11 @@ export default function ListingDetail() {
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Link to={categoryUrl} className="rounded-lg bg-primary-50 px-2.5 py-1 text-sm font-bold text-primary-800">{listing.category.icon} {listing.category.nameFa}</Link>
+            {listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa && (
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">
+                {listing.legacyCategoryLabel}
+              </span>
+            )}
             {isUnclaimed && (
               <span className="inline-flex items-center rounded-lg bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">
                 مالکیت ثبت نشده

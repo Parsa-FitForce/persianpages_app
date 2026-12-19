@@ -79,6 +79,9 @@ export default function Dashboard() {
                     <p className="text-sm text-gray-500">
                       {listing.category.nameFa} • {listing.city}
                     </p>
+                    {listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa && (
+                      <p className="text-xs text-gray-500">دسته تاریخی: {listing.legacyCategoryLabel}</p>
+                    )}
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full ${
                         listing.isActive

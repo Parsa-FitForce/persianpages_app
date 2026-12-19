@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0, 1, 2, and 3 complete
+Status: implementation in progress; Milestones 0 through 4 complete
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -10,12 +10,12 @@ Recover the valuable parts of the pre-2022 PersianPages search footprint without
 
 The completed program will:
 
-- Preserve the identity of all 424 approved historical PersianPages listings.
+- Preserve the identity of the 51 approved historical PersianPages listings outside Iran selected for recovery.
 - Restore exact handling for every historical listing URL and known alias.
 - Import only allowlisted public business fields and recoverable images.
 - Keep imported records hidden or `noindex` until reviewed.
 - Publish and index verified, complete standalone business pages in controlled waves.
-- Add Iran and the original specific category semantics back to the modern application where verified data supports them.
+- Restore the original specific category semantics for the selected diaspora businesses.
 - Detect database, renderer, cache, and identical-body failures before they can damage search visibility.
 - Replace unsafe production schema synchronization with reviewed migrations.
 
@@ -23,9 +23,10 @@ The completed program will:
 
 - Do not restore or execute the old PHP application.
 - Do not import IranList `AD_*` tables.
+- Do not import the 373 approved `LISTINGS` rows located in Iran, their images, or their legacy routes.
 - Do not import legacy users, passwords, bills, visitor logs, IP addresses, contact-person fields, or private email records.
-- Do not make all 424 records indexable immediately.
-- Do not recreate all 81 legacy categories as thin indexable hubs.
+- Do not make all 51 selected records indexable immediately.
+- Do not recreate the 32 selected legacy categories as thin indexable hubs.
 - Do not redirect unresolved or retired URLs to the homepage.
 - Do not reset or recreate the Search Console property.
 - Do not perform another full-site rewrite.
@@ -35,7 +36,7 @@ The completed program will:
 These defaults let implementation proceed without hiding the remaining business choices:
 
 1. The modern React, Express, PostgreSQL, CloudFront, and Lambda@Edge architecture remains.
-2. Iran coverage is part of the recovery target because 373 of 424 approved historical records were in Iran. No Iran listing becomes indexable without current verification.
+2. Recovery is diaspora-only. The 373 approved records in Iran are forensic source inventory, not import candidates.
 3. Every recovered record enters a non-public or non-indexable state first.
 4. Historical approval is provenance, not current verification.
 5. Business email and contact-person fields are excluded from the initial migration.
@@ -55,8 +56,8 @@ The implementation must account for these existing behaviors:
 - Lambda@Edge renders public HTML during origin-response and can replace an S3 403/404 with HTML or a redirect.
 - The canonical legacy-ID mapping is too large and too mutable to hard-code in a CloudFront Function. It belongs in PostgreSQL.
 - Listing indexability is calculated independently in server and client code. That duplication can drift and should be removed.
-- The current location configuration has no Iran country or Iranian cities.
-- The current taxonomy has ten broad categories; historical approved records use 81 specific primary categories.
+- The current location configuration originally lacked Vaughan, which is required by two selected Canadian records.
+- The current taxonomy has ten broad categories; the selected diaspora corpus uses 32 specific primary categories.
 - `/api/health` does not query the database, and production checks only status, not rendered content.
 - Several metadata error paths currently return fallback JSON with HTTP 200. Backend/rendering failures must instead become retryable 503 responses.
 
@@ -151,7 +152,7 @@ Tasks:
 - Record SHA-256 hashes for the cPanel ZIP and SQL dump in a private operator runbook.
 - Store the raw artifacts outside Git on encrypted local storage.
 - Add ignore rules for `.private/`, `legacy-data/`, SQL dumps, extracted images, and generated manifests.
-- Assign the recovery batch ID `persianpages-v1-2023-08-31`.
+- Assign the recovery batch ID `persianpages-diaspora-v1-2023-08-31`.
 - Preserve the aggregate forensic report, not raw personal data, in repository documentation.
 - Confirm that no raw artifact or generated manifest is present in Git history or CI artifacts.
 
@@ -209,7 +210,7 @@ Acceptance criteria:
 
 ### Milestone 3: Build the offline extractor and validator
 
-Implementation note (December 18, 2026): the allowlisted streaming reader, deterministic extractor, strict validator, explicit category/location resolvers, sitemap reader, image sanitizer, safe aggregate reporter, and write-disabled import preview are implemented. Synthetic fixtures cover escaped quotes, Farsi character variants, `NULL`, escaped multiline text, duplicate IDs, malformed rows, excluded tables, and binary images. Two independent extractions of the protected source produced the same manifest SHA-256 (`d5fe93fd2ec040cb30f08921af7a1b70ee6d58de9b3b48c739e5b34eedc91e71`) and byte-identical sets of 357 sanitized WebP assets. All expected forensic totals matched exactly, all historical sitemap IDs resolved, no image was corrupt, and the generated aggregate report passed its contact/account-data exclusion scan. The private manifests and images remain under ignored `.private/` paths; only the public-safe aggregate result is documented in [legacy-extraction-report.md](legacy-extraction-report.md).
+Implementation note (updated December 18, 2026): the allowlisted streaming reader, deterministic extractor, strict validator, explicit category/location resolvers, sitemap reader, image sanitizer, safe aggregate reporter, and write-disabled import preview are implemented. Manifest schema v2 validates all 424 approved source IDs against the historical sitemap, explicitly excludes country code `IR`, and emits only the 51 selected diaspora records and their 47 images. Synthetic fixtures prove that an Iran row and image cannot enter the selected manifest. Two independent extractions produced the same manifest SHA-256 (`1b38e2276f7100382d57bf16feec2203d2872086a79bfd45a8685c539a091a45`), the same safe-report SHA-256 (`bedc3f85be390283ec41d1e7d482020a31fb38a79f27baa0f55d3e52985bd3e2`), and byte-identical sets of 47 sanitized WebP assets. The prior 424-row schema-v1 manifest now fails validation. Private artifacts remain under ignored `.private/` paths; only the public-safe aggregate result is documented in [legacy-extraction-report.md](legacy-extraction-report.md).
 
 Create a dedicated `server/scripts/legacy/` module with:
 
@@ -231,11 +232,11 @@ Extractor rules:
 - Stream the 1.8 GB dump; never load it as one string.
 - Parse only allowlisted tables: `LISTINGS`, `BUSINESS_CATEGORIES`, `CITIES`, `COUNTIRIES`, and `IMAGES`.
 - Ignore every `AD_*`, `USERS`, `BILLS`, and `VISITS` statement.
-- Select only records with `status = approved`.
+- Select only records with `status = approved` and country code other than `IR`.
 - Allowlist destination fields. Do not carry usernames, passwords, contact-person names, emails, fax fields, visitor data, or billing data.
 - Normalize Arabic/Persian character variants and whitespace without rewriting names semantically.
 - Normalize country and city values through explicit maps.
-- Correct known location spelling variants such as `Bandar Abass` to the canonical Bandar Abbas value.
+- Normalize the ten selected diaspora cities to the modern application labels, including Vaughan.
 - Generate deterministic slugs using the business name, city, and legacy ID as the collision fallback.
 - Produce a private JSON manifest and a public-safe aggregate report.
 - Refuse to proceed on an unmapped category, unmapped city, duplicate legacy ID, invalid required field, or unexpected row count.
@@ -243,14 +244,15 @@ Extractor rules:
 Expected validation totals:
 
 - 672 historical PersianPages listing rows parsed.
-- 424 approved listings selected.
-- 424 unique approved legacy IDs.
-- 424/424 old sitemap IDs matched.
-- 373 Iran records.
-- 24 distinct Iran cities.
-- 81 used primary legacy categories.
+- 424 approved source listings audited.
+- 424/424 source sitemap IDs matched before filtering.
+- 373 Iran listings explicitly excluded.
+- 51 diaspora listings and 51 unique legacy IDs selected.
+- 51/51 selected sitemap IDs matched.
+- 10 selected cities across six countries.
+- 32 selected primary legacy categories.
 - 585 historical image rows overall.
-- 357 image rows associated with 170 approved listings.
+- 47 image rows associated with 20 selected listings.
 
 Image rules:
 
@@ -275,13 +277,14 @@ Acceptance criteria:
 
 ### Milestone 4: Map taxonomy and locations
 
+Implementation note (December 18, 2026): complete for the diaspora-only scope. Vaughan was added to client, metadata, and sitemap maps. A CI parity check now compares all 20 countries and 125 cities across client and server, including country-aware disambiguation of Vaughan and Van. All 32 selected primary legacy category IDs map explicitly to one of the ten modern categories and unknown IDs fail closed. The original category label is retained for import, full-text search, rendered listing copy, structured-data keywords/additional type, and dashboard review.
+
 Tasks:
 
-- Add country code `ir` and country name `ایران` to server, sitemap, and client location data.
-- Add the 24 historical Iran cities with canonical Farsi names and stable Latin slugs.
-- Add missing non-Iran cities used by the legacy corpus, including Vaughan.
+- Keep Iran absent from the recovery location additions.
+- Add the missing selected diaspora city, Vaughan, with a stable country-aware slug.
 - Add a parity test so server and client country/city maps cannot drift.
-- Create an explicit map for all 81 used legacy category IDs to one of the modern broad categories.
+- Create an explicit map for all 32 selected legacy category IDs to one of the modern broad categories.
 - Store the original category label on each listing.
 - Use the legacy label in listing body content, filters, structured data keywords/additional type, and verification tooling.
 - Do not create an indexable hub for a legacy subcategory until verified inventory meets the normal hub threshold.
@@ -289,8 +292,8 @@ Tasks:
 Acceptance criteria:
 
 - No imported record falls back to the country selector because its country/city is unknown.
-- Category mapping coverage is 81/81 and fails closed on unknown IDs.
-- Iran, country, city, and category URLs remain `noindex` unless they meet the existing verified-listing threshold.
+- Category mapping coverage is 32/32 and fails closed on unknown IDs.
+- Country, city, and category URLs remain `noindex` unless they meet the existing verified-listing threshold.
 
 ### Milestone 5: Build the idempotent importer
 
@@ -298,17 +301,17 @@ Importer modes:
 
 ```text
 --dry-run
---apply --batch persianpages-v1-2023-08-31
---resume --batch persianpages-v1-2023-08-31
---report --batch persianpages-v1-2023-08-31
---disable-batch --batch persianpages-v1-2023-08-31
+--apply --batch persianpages-diaspora-v1-2023-08-31
+--resume --batch persianpages-diaspora-v1-2023-08-31
+--report --batch persianpages-diaspora-v1-2023-08-31
+--disable-batch --batch persianpages-diaspora-v1-2023-08-31
 ```
 
 Behavior:
 
 - Upsert by legacy provenance, not by title.
 - Create every listing with `isActive = false`, `source = legacy`, and `verificationStatus = UNVERIFIED`.
-- Create one `LegacyRoute` for each of the 424 listing IDs with `PENDING` disposition.
+- Create one `LegacyRoute` for each of the 51 selected listing IDs with `PENDING` disposition.
 - Create route records for the known aliases and country entry points.
 - Set `contentUpdatedAt` from honest historical data; do not use import time as freshness.
 - Upload transformed images to the existing uploads bucket only after their listing upsert succeeds.
@@ -326,8 +329,8 @@ Production transfer:
 
 Acceptance criteria:
 
-- First dry run reports 424 creates and no writes.
-- First apply creates exactly 424 staged listings and expected route records.
+- First dry run reports 51 creates and no writes.
+- First apply creates exactly 51 staged listings and 51 expected route records.
 - Second apply reports only unchanged/up-to-date rows.
 - Existing production records are not modified or deleted.
 - Disabling the batch makes every imported listing non-public without deleting evidence.
@@ -460,9 +463,9 @@ Record dispositions:
 Wave plan:
 
 1. **Pilot:** Review 10 records end to end to validate the workflow, copy, images, redirects, and claim behavior. Keep them noindex during QA.
-2. **Wave 1:** Publish up to 25 currently verified, complete records. Prefer a coherent Tehran cohort if verification supports a useful Iran hub, while retaining a few diaspora cases for routing coverage.
-3. **Wave 2:** Review the remaining structurally strong cohort, up to the recovered 94-record total.
-4. **Wave 3:** Enrich and review the remaining medium-quality records. Publish only those that become useful and current.
+2. **Wave 1:** Publish up to 15 currently verified, complete records. Prefer coherent Toronto and Los Angeles cohorts so useful diaspora hubs can form naturally.
+3. **Wave 2:** Review the next strongest records across Canada and the United States, then the smaller United Kingdom and European cohorts.
+4. **Wave 3:** Enrich and review the rest of the 51-record batch. Publish only records that become useful and current.
 5. **Retirement review:** Mark truly obsolete or unsafe records `GONE`; keep unresolved records pending rather than guessing.
 
 Verification checklist per listing:
@@ -490,7 +493,7 @@ Before submission:
 Search Console steps:
 
 - Submit the existing root sitemap after Wave 1 is live.
-- Inspect the homepage, Iran hub if eligible, two Wave 1 listings, one legacy URL target, and one representative 410.
+- Inspect the homepage, one eligible diaspora hub, two Wave 1 listings, one legacy URL target, and one representative 410.
 - Request indexing only for a small representative set; allow sitemap discovery for the rest.
 - Record the submission date, sitemap read date, inspection status, canonical, and crawl result in the project audit notes.
 
@@ -526,7 +529,7 @@ Expansion gates:
 ### Local end-to-end tests
 
 - Browser and Googlebot HTML for verified, unverified, inactive, missing, and merged listings.
-- Iran country/city browse behavior.
+- Recovered diaspora country/city browse behavior, including Vaughan.
 - Claim flow for a legacy record.
 - Image loading through production-style S3 URLs.
 - React hydration over prerendered listing HTML.
@@ -597,7 +600,7 @@ Prefer disabling over deletion.
 | Server/client SEO rules disagree | Server returns authoritative `seoIndexable` and `canonicalPath`. |
 | Backend fails while health remains green | Database readiness check plus content-aware external canary. |
 | Renderer emits identical HTTP 200 pages | 503 failure semantics and normalized-body hash monitoring. |
-| Iran taxonomy creates thin hubs | Keep specific labels on listings; require normal verified-count threshold for hubs. |
+| Specific legacy taxonomy creates thin hubs | Keep specific labels on listings; require the normal verified-count threshold for hubs. |
 
 ## 11. Definition of done
 
@@ -605,10 +608,11 @@ Technical completion requires all of the following:
 
 - Reviewed Prisma migrations replace production `db push --accept-data-loss`.
 - Production startup no longer seeds data.
-- 424 approved legacy records are represented in the import batch without raw private tables.
-- 424 legacy listing route keys exist with explicit dispositions.
-- Category mapping covers 81/81 used categories.
-- Location mapping covers all approved records, including Iran and its 24 historical cities.
+- 51 selected diaspora records are represented in the import batch without raw private tables.
+- No Iran listing, image, or legacy route is represented in the import batch.
+- 51 selected legacy listing route keys exist with explicit dispositions.
+- Category mapping covers 32/32 selected categories.
+- Location mapping covers all 51 selected records across ten diaspora cities.
 - The importer is idempotent and reversible by batch.
 - Every reviewed old URL returns exactly one correct 301, 410, or controlled pending response.
 - No redirect chain points through the homepage or an internal legacy path.
@@ -632,7 +636,7 @@ Recovery success is evaluated over time, not declared at deploy:
 1. **PR 1 — Database and deployment safety:** migration baseline, remove production seed/db-push, CI validation.
 2. **PR 2 — Legacy schema and trust model:** additive fields, `LegacyRoute`, authoritative server eligibility.
 3. **PR 3 — Extractor, validator, and importer:** synthetic fixtures, category/city maps, image pipeline, dry-run reports.
-4. **PR 4 — Iran and taxonomy support:** country/cities, mapping parity, legacy labels.
+4. **PR 4 — Diaspora taxonomy and location support:** Vaughan, mapping parity, legacy labels.
 5. **PR 5 — Listing UI and metadata:** historical status, verification display, API-owned indexability, structured data.
 6. **PR 6 — Legacy routing:** CloudFront rewrite, metadata resolution, Lambda redirects and tests.
 7. **PR 7 — Failure semantics and monitoring:** readiness, 503 handling, canary, alarms, post-deploy smoke tests.

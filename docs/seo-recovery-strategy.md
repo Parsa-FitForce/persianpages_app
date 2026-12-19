@@ -62,7 +62,7 @@ The old site's advantage was its content and URL model, not its obsolete PHP imp
 5. The sitemap contained the exact approved listing corpus rather than generated empty combinations.
 6. URLs and content had accumulated history since 2009.
 7. The taxonomy was specific: approved listings used 81 primary categories, which captured long-tail Farsi searches more precisely than the modern ten broad categories.
-8. The corpus was Iran-focused. Of 424 approved records, 373 were in Iran. The modern production dataset has no Iran listings, so the rebuild removed most of the site's original topical footprint.
+8. The shared corpus is Iran-heavy: 373 of 424 approved records are in Iran. Because the database served both PersianPages and IranList and record-level site ownership is not explicit enough, those domestic records must not be assumed to belong in PersianPages.
 9. Search demand was primarily listing-level and long-tail. Logged queries included specific local services, business names, and city/service combinations in Farsi.
 
 This does not mean every old page was high quality. The old records were added between 2009 and 2017, traffic was declining before the outage, and many records are now stale. The winning pattern should be restored without blindly republishing every historical record as current.
@@ -72,7 +72,7 @@ This does not mean every old page was high quality. The old records were added b
 The shared SQL database contains two products:
 
 - `AD_*` tables: IranList classifieds; out of scope for PersianPages recovery.
-- Unprefixed `LISTINGS`, `BUSINESS_CATEGORIES`, `IMAGES`, and related tables: PersianPages.
+- Unprefixed `LISTINGS`, `BUSINESS_CATEGORIES`, `IMAGES`, and related directory tables whose record-level ownership is not sufficiently explicit for the Iran inventory.
 
 Recovered PersianPages facts:
 
@@ -84,10 +84,10 @@ Recovered PersianPages facts:
 - 318 have addresses.
 - 208 have websites.
 - 170 approved listings have 357 recoverable images.
-- 94 are structurally strong before present-day verification.
-- 220 are medium-or-better before verification.
-- 204 are incomplete or thin.
+- Across the full 424-row source, the earlier structural analysis found 94 strong records, 220 medium-or-better records, and 204 incomplete or thin records before present-day verification; those totals are forensic context, not the import scope.
 - There is effectively no confident duplicate overlap with the current 1,493-record production corpus.
+
+The approved recovery scope is therefore the 51 businesses outside Iran only: Canada (26), the United States (20), the United Kingdom (2), and Germany, France, and Sweden (1 each). These records cover 10 cities and 32 specific primary categories; 44 have descriptions, 40 addresses, 51 phones, 29 websites, and 20 have 47 recoverable images. The 373 Iran records remain forensic evidence only and are excluded from manifests, images, routes, imports, and publication.
 
 The raw SQL also contains user records, contact data, password material, and visitor IP history. It must never be committed, copied into application fixtures, or uploaded to an unsecured service.
 
@@ -104,24 +104,25 @@ Add explicit migration fields rather than encoding historical information in fre
 - A current verification state and `lastVerifiedAt` timestamp.
 
 Do not import IranList `AD_*` records, legacy users, passwords, bills, raw visits, or unrelated account data.
+Do not import the 373 approved records located in Iran; their site ownership is ambiguous and they are outside the diaspora directory scope.
 
 ### Phase 2: Build a dry-run, idempotent importer
 
 The importer must:
 
-- Read only the approved 424 PersianPages rows.
-- Map the 81 historical categories into the modern taxonomy while retaining the specific legacy category label.
+- Audit all 424 approved source rows against the old sitemap, then select only the 51 records outside Iran.
+- Map the 32 selected historical categories into the modern taxonomy while retaining the specific legacy category label.
 - Generate deterministic, collision-safe modern slugs.
 - Preserve Farsi and English business names where available.
 - Import descriptions, locations, public business contact information, and images selectively.
 - Produce a dry-run report before writing anything.
 - Be safe to rerun without duplicating listings or images.
 
-Import every approved record into a staging or non-indexable state first. Historical approval is not equivalent to current business verification.
+Import every selected record into a staging or non-indexable state first. Historical approval is not equivalent to current business verification.
 
 ### Phase 3: Restore exact legacy URL handling
 
-Maintain a permanent mapping from every historical listing ID to its modern canonical URL:
+Maintain a permanent mapping from every selected historical listing ID to its modern canonical URL:
 
 ```text
 /listings.php?listing_id=1022601 -> /listing/<canonical-slug>
@@ -138,7 +139,7 @@ Rules:
 
 ### Phase 4: Verify and enrich before indexing
 
-Start with the 94 structurally strongest records, but verify each business before treating it as current. Verification can use owner confirmation, successful phone verification, an authoritative current website, or a strong external business identity match.
+Review all 51 selected records, prioritizing the most complete Toronto and Los Angeles cohorts, but verify each business before treating it as current. Verification can use owner confirmation, successful phone verification, an authoritative current website, or a strong external business identity match.
 
 Each public legacy listing should visibly disclose when its details were last verified. Stale records can remain useful for historical lookup or owner-claim flows, but they should remain `noindex` until verified.
 
@@ -159,9 +160,9 @@ An indexable listing should have:
 
 The sitemap must contain only canonical pages that meet this policy.
 
-### Phase 6: Recover the original topical footprint carefully
+### Phase 6: Recover diaspora topical depth carefully
 
-If reproducing the pre-2022 search footprint remains a business goal, PersianPages needs refreshed Iran coverage and more specific category semantics. Do not create hundreds of empty category/city combinations. Build hubs only where verified listings support a genuinely useful page.
+Use the selected records to restore specific category semantics for diaspora businesses. Do not add Iran coverage from this shared dump and do not create hundreds of empty category/city combinations. Build hubs only where verified listings support a genuinely useful page.
 
 Retain the modern broad category for navigation while using the historical specific category in listing copy, structured data, filters, and relevant hub content.
 
@@ -222,4 +223,4 @@ After changes to CloudFront, Lambda@Edge, metadata, routing, database access, or
 
 ## Decision
 
-Do not rebuild PersianPages again solely to address SEO. Keep the modern application and renderer, then restore the valuable parts of the historical content model: exact legacy identity, verified standalone listing pages, detailed category semantics, Iran coverage where still strategically desired, internal discoverability, and permanent redirects.
+Do not rebuild PersianPages again solely to address SEO. Keep the modern application and renderer, then restore the valuable parts of the historical content model for the 51 selected diaspora businesses: exact legacy identity, verified standalone listing pages, detailed category semantics, internal discoverability, and permanent redirects.

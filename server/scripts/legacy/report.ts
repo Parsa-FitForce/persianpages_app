@@ -51,8 +51,20 @@ export function buildSafeReport(
   expected: LegacyExpectedCounts = EXPECTED_LEGACY_COUNTS,
 ): LegacySafeReport {
   const countries = new Map<string, { code: string; nameEn: string; nameFa: string; count: number }>();
-  const iranCities = new Map<string, { slug: string; nameEn: string; nameFa: string; count: number }>();
-  const categories = new Map<number, { legacyId: number; nameEn: string; nameFa: string; count: number }>();
+  const cities = new Map<string, {
+    countryCode: string;
+    slug: string;
+    nameEn: string;
+    nameFa: string;
+    count: number;
+  }>();
+  const categories = new Map<number, {
+    legacyId: number;
+    nameEn: string;
+    nameFa: string;
+    modernCategorySlug: LegacyManifest['listings'][number]['primaryCategory']['modernCategorySlug'];
+    count: number;
+  }>();
   const imageRoles = new Map<'logo' | 'photo', number>();
 
   for (const listing of manifest.listings) {
@@ -64,16 +76,16 @@ export function buildSafeReport(
     };
     country.count += 1;
     countries.set(listing.country.code, country);
-    if (listing.country.code === 'IR') {
-      const city = iranCities.get(listing.city.slug) || {
-        slug: listing.city.slug,
-        nameEn: listing.city.nameEn,
-        nameFa: listing.city.nameFa,
-        count: 0,
-      };
-      city.count += 1;
-      iranCities.set(listing.city.slug, city);
-    }
+    const cityKey = `${listing.country.code}:${listing.city.slug}`;
+    const city = cities.get(cityKey) || {
+      countryCode: listing.country.code,
+      slug: listing.city.slug,
+      nameEn: listing.city.nameEn,
+      nameFa: listing.city.nameFa,
+      count: 0,
+    };
+    city.count += 1;
+    cities.set(cityKey, city);
     const category = categories.get(listing.primaryCategory.legacyId) || {
       ...listing.primaryCategory,
       count: 0,
@@ -96,13 +108,16 @@ export function buildSafeReport(
   );
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     batchId: manifest.batchId,
     source: manifest.source,
+    selection: manifest.selection,
     manifestSha256,
     counts: manifest.counts,
     countries: [...countries.values()].sort((a, b) => a.code.localeCompare(b.code)),
-    iranCities: [...iranCities.values()].sort((a, b) => a.slug.localeCompare(b.slug)),
+    cities: [...cities.values()].sort((a, b) => (
+      a.countryCode.localeCompare(b.countryCode) || a.slug.localeCompare(b.slug)
+    )),
     primaryCategories: [...categories.values()].sort((a, b) => a.legacyId - b.legacyId),
     imageRoles: [...imageRoles.entries()]
       .map(([role, count]) => ({ role, count }))
@@ -142,20 +157,26 @@ function assertExactKeys(value: unknown, expected: readonly string[], label: str
 export function assertSafeReport(report: LegacySafeReport): void {
   assertExactKeys(
     report,
-    ['schemaVersion', 'batchId', 'source', 'manifestSha256', 'counts', 'countries', 'iranCities', 'primaryCategories', 'imageRoles', 'validation'],
+    ['schemaVersion', 'batchId', 'source', 'selection', 'manifestSha256', 'counts', 'countries', 'cities', 'primaryCategories', 'imageRoles', 'validation'],
     'Safe report',
   );
   assertExactKeys(report.source, ['site', 'dumpSha256', 'sitemapSha256'], 'Safe report source');
+  assertExactKeys(report.selection, ['status', 'excludedCountryCodes'], 'Safe report selection');
+  if (report.schemaVersion !== 2) throw new Error('Unsupported safe report schema');
   assertExactKeys(
     report.counts,
-    ['listingRows', 'approvedListings', 'uniqueApprovedLegacyIds', 'sitemapIds', 'sitemapIdsMatched', 'iranListings', 'distinctIranCities', 'usedPrimaryCategories', 'imageRows', 'approvedImageRows', 'approvedListingsWithImages', 'acceptedImages', 'rejectedImages', 'deduplicatedImages'],
+    ['listingRows', 'sourceApprovedListings', 'excludedListings', 'selectedListings', 'uniqueSelectedLegacyIds', 'sourceSitemapIds', 'sourceSitemapIdsMatched', 'selectedSitemapIds', 'selectedSitemapIdsMatched', 'selectedPrimaryCategories', 'imageRows', 'selectedImageRows', 'selectedListingsWithImageRows', 'selectedListingsWithImages', 'acceptedImages', 'rejectedImages', 'deduplicatedImages'],
     'Safe report counts',
   );
   report.countries.forEach((country) => assertExactKeys(country, ['code', 'nameEn', 'nameFa', 'count'], 'Safe report country'));
-  report.iranCities.forEach((city) => assertExactKeys(city, ['slug', 'nameEn', 'nameFa', 'count'], 'Safe report city'));
+  report.cities.forEach((city) => assertExactKeys(
+    city,
+    ['countryCode', 'slug', 'nameEn', 'nameFa', 'count'],
+    'Safe report city',
+  ));
   report.primaryCategories.forEach((category) => assertExactKeys(
     category,
-    ['legacyId', 'nameEn', 'nameFa', 'count'],
+    ['legacyId', 'nameEn', 'nameFa', 'modernCategorySlug', 'count'],
     'Safe report category',
   ));
   report.imageRoles.forEach((role) => assertExactKeys(role, ['role', 'count'], 'Safe report image role'));
@@ -174,7 +195,7 @@ export function assertSafeReport(report: LegacySafeReport): void {
   }
   const publicLabels = [
     ...report.countries.flatMap((country) => [country.code, country.nameEn, country.nameFa]),
-    ...report.iranCities.flatMap((city) => [city.slug, city.nameEn, city.nameFa]),
+    ...report.cities.flatMap((city) => [city.countryCode, city.slug, city.nameEn, city.nameFa]),
     ...report.primaryCategories.flatMap((category) => [category.nameEn, category.nameFa]),
   ];
   if (publicLabels.some((label) => /\d{7,}/.test(label))) {

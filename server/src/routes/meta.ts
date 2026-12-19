@@ -85,6 +85,7 @@ const CITIES_BY_SLUG: Record<string, { nameFa: string; nameEn: string }> = {
   'richmond-hill': { nameFa: 'ریچموند‌هیل', nameEn: 'Richmond Hill' },
   'north-york': { nameFa: 'نورث‌یورک', nameEn: 'North York' },
   'markham': { nameFa: 'مارکهام', nameEn: 'Markham' },
+  'vaughan': { nameFa: 'وان', nameEn: 'Vaughan' },
   'berlin': { nameFa: 'برلین', nameEn: 'Berlin' },
   'munich': { nameFa: 'مونیخ', nameEn: 'Munich' },
   'frankfurt': { nameFa: 'فرانکفورت', nameEn: 'Frankfurt' },
@@ -168,7 +169,17 @@ const CITIES_BY_SLUG: Record<string, { nameFa: string; nameEn: string }> = {
   'penang': { nameFa: 'پنانگ', nameEn: 'Penang' },
 };
 
-function resolveCity(slug: string): { nameFa: string; nameEn: string } | null {
+const CITY_COUNTRY_BY_AMBIGUOUS_SLUG: Record<string, string> = {
+  van: 'tr',
+  vaughan: 'ca',
+};
+
+export function resolveCity(
+  slug: string,
+  countryCode?: string,
+): { nameFa: string; nameEn: string } | null {
+  const expectedCountry = CITY_COUNTRY_BY_AMBIGUOUS_SLUG[slug];
+  if (countryCode && expectedCountry && expectedCountry !== countryCode) return null;
   return CITIES_BY_SLUG[slug] || null;
 }
 
@@ -184,7 +195,9 @@ export function countryCodeFromFa(name: string): string | null {
   return COUNTRY_FA_TO_CODE[name] || null;
 }
 
-export function citySlugFromFa(name: string): string | null {
+export function citySlugFromFa(name: string, countryCode?: string): string | null {
+  if (name === 'وان' && countryCode === 'ca') return 'vaughan';
+  if (name === 'وان' && countryCode === 'tr') return 'van';
   return CITY_FA_TO_SLUG[name] || null;
 }
 
@@ -326,6 +339,7 @@ function localBusinessJsonLd(listing: {
   photos: string[];
   socialLinks: unknown;
   businessHours: unknown;
+  legacyCategoryLabel: string | null;
   category: { slug: string };
 }) {
   const pageUrl = absoluteUrl(`/listing/${listing.slug || listing.id}`);
@@ -342,6 +356,10 @@ function localBusinessJsonLd(listing: {
     url: pageUrl,
     mainEntityOfPage: pageUrl,
     inLanguage: 'fa',
+    ...(listing.legacyCategoryLabel && {
+      keywords: [listing.legacyCategoryLabel],
+      additionalType: listing.legacyCategoryLabel,
+    }),
     address: {
       '@type': 'PostalAddress',
       streetAddress: listing.address,
@@ -613,6 +631,7 @@ function renderListingBody(opts: {
     phoneVerified: boolean;
     contentUpdatedAt: Date | null;
     updatedAt: Date;
+    legacyCategoryLabel: string | null;
     category: { nameFa: string; slug: string };
   };
   breadcrumbs: BreadcrumbItem[];
@@ -623,6 +642,9 @@ function renderListingBody(opts: {
   parts.push(renderBreadcrumbs(breadcrumbs));
   parts.push(`<h1>${esc(listing.title)}</h1>`);
   parts.push(`<p><strong>${esc(listing.category.nameFa)}</strong> در ${esc(listing.city)}، ${esc(listing.country)}</p>`);
+  if (listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa) {
+    parts.push(`<p>زمینه تخصصی: <strong>${esc(listing.legacyCategoryLabel)}</strong></p>`);
+  }
   if (listing.photos.length > 0) {
     const images = listing.photos
       .slice(0, 3)
@@ -737,7 +759,7 @@ router.get('/home', async (_req: Request, res: Response) => {
     for (const listing of canonicalListings) {
       countryCounts.set(listing.country, (countryCounts.get(listing.country) || 0) + 1);
       const countryCode = countryCodeFromFa(listing.country);
-      const citySlug = citySlugFromFa(listing.city);
+      const citySlug = citySlugFromFa(listing.city, countryCode || undefined);
       if (countryCode) {
         addPriorityPage(
           `country-category|${countryCode}|${listing.category.slug}`,
@@ -827,9 +849,9 @@ router.get('/browse/:countryCode', async (req: Request, res: Response) => {
       href: `/browse/${req.params.countryCode}/category/${slug}`,
     }));
     const cityLinks: NavLink[] = indexableFacetEntries(
-      countIndexableFacets(indexableListings, (listing) => citySlugFromFa(listing.city))
+      countIndexableFacets(indexableListings, (listing) => citySlugFromFa(listing.city, req.params.countryCode))
     ).map(([slug, count]) => ({
-      label: `${resolveCity(slug)?.nameFa || slug} (${count})`,
+      label: `${resolveCity(slug, req.params.countryCode)?.nameFa || slug} (${count})`,
       href: `/browse/${req.params.countryCode}/${slug}`,
     }));
 
@@ -904,9 +926,9 @@ router.get('/browse/:countryCode/category/:categorySlug', async (req: Request, r
     const countryListings = allIndexableListings.filter((listing) => listing.country === country.name);
     const indexableListings = countryListings.filter((listing) => listing.category.slug === category.slug);
     const cityLinks: NavLink[] = indexableFacetEntries(
-      countIndexableFacets(indexableListings, (listing) => citySlugFromFa(listing.city))
+      countIndexableFacets(indexableListings, (listing) => citySlugFromFa(listing.city, req.params.countryCode))
     ).map(([slug, count]) => ({
-      label: `${category.nameFa} در ${resolveCity(slug)?.nameFa || slug} (${count})`,
+      label: `${category.nameFa} در ${resolveCity(slug, req.params.countryCode)?.nameFa || slug} (${count})`,
       href: `/browse/${req.params.countryCode}/${slug}/${req.params.categorySlug}`,
     }));
     const categoryNames = new Map(countryListings.map((listing) => [listing.category.slug, listing.category.nameFa]));
@@ -991,7 +1013,7 @@ router.get('/browse/:countryCode/:citySlug/:categorySlug', async (req: Request, 
       return res.status(404).json(notFoundMeta(req.path.replace('/api/meta', '')));
     }
 
-    const city = resolveCity(req.params.citySlug);
+    const city = resolveCity(req.params.citySlug, req.params.countryCode);
     if (!city) {
       return res.status(404).json(notFoundMeta(req.path.replace('/api/meta', '')));
     }
@@ -1083,7 +1105,7 @@ router.get('/browse/:countryCode/:citySlug', async (req: Request, res: Response)
       return res.status(404).json(notFoundMeta(req.path.replace('/api/meta', '')));
     }
 
-    const city = resolveCity(req.params.citySlug);
+    const city = resolveCity(req.params.citySlug, req.params.countryCode);
     if (!city) {
       return res.status(404).json(notFoundMeta(req.path.replace('/api/meta', '')));
     }
@@ -1201,7 +1223,7 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         : `${listing.title} - ${listing.category.nameFa} در ${listing.city}`;
 
       const countryCode = countryCodeFromFa(listing.country);
-      const citySlug = citySlugFromFa(listing.city);
+      const citySlug = citySlugFromFa(listing.city, countryCode || undefined);
       const allBrowseListings = await getAllIndexableBrowseListings();
       const countryListings = allBrowseListings.filter((candidate) => candidate.country === listing.country);
       const cityListings = countryCode && citySlug

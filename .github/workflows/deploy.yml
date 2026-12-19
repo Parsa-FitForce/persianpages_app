@@ -89,6 +89,10 @@ jobs:
         working-directory: server
         run: npm run legacy:test
 
+      - name: Verify server/client location parity
+        working-directory: server
+        run: npm run locations:parity
+
       - name: Build backend
         working-directory: server
         run: npm run build

@@ -86,6 +86,7 @@ export const cities: City[] = [
   { name: 'ریچموند‌هیل', nameEn: 'Richmond Hill', country: 'ca' },
   { name: 'نورث‌یورک', nameEn: 'North York', country: 'ca' },
   { name: 'مارکهام', nameEn: 'Markham', country: 'ca' },
+  { name: 'وان', nameEn: 'Vaughan', country: 'ca' },
 
   // Germany - 320,000 Iranians
   { name: 'برلین', nameEn: 'Berlin', country: 'de' },
