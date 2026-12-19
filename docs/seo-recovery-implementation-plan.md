@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 and 1 complete, Milestone 2 verified locally
+Status: implementation in progress; Milestones 0, 1, and 2 complete
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -191,7 +191,7 @@ Rollback:
 
 ### Milestone 2: Add provenance, verification, and route schema
 
-Implementation note (December 17, 2026): the additive schema, migration, server-owned trust policy, detail-API canonical fields, source-scoped legacy uniqueness, and aggregate-only operator report are implemented. The migration built a fresh PostgreSQL 15 database, was a no-op on a second application, and had no schema drift. A production-shaped test retained the same row count and non-sensitive row fingerprint, assigned `UNVERIFIED` safely, and accepted the same numeric legacy ID for `persianpages.com` and `iranlist.com`. API, crawler metadata, and sitemap integration checks agreed for canonical, duplicate, externally verified, and retired synthetic listings. Production rollout remains pending.
+Implementation note (December 18, 2026): the additive schema, migration, server-owned trust policy, detail-API canonical fields, source-scoped legacy uniqueness, and aggregate-only operator report are implemented and deployed. The migration built a fresh PostgreSQL 15 database, was a no-op on a second application, and had no schema drift. A production-shaped test retained the same row count and non-sensitive row fingerprint, assigned `UNVERIFIED` safely, and accepted the same numeric legacy ID for `persianpages.com` and `iranlist.com`. API, crawler metadata, and sitemap integration checks agreed for canonical, duplicate, externally verified, and retired synthetic listings. Production migration status is current with no schema drift; counts remain 336 users, 10 categories, 1,511 listings, and 3 phone-verification rows, with all existing listings safely defaulted to `UNVERIFIED` and zero legacy routes. A post-deployment negative-path crawl exposed that Lambda@Edge converted a valid metadata 404 into a 503; the renderer now preserves structured 404/410 responses while still failing closed on 5xx or malformed metadata, with regression tests in CI.
 
 Tasks:
 

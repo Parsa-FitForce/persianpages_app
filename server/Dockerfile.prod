@@ -56,6 +56,8 @@ COPY --from=builder /app/dist ./dist
 RUN mkdir -p scripts
 COPY --from=builder /app/scripts/scrape.js ./scripts/scrape.js
 COPY --from=builder /app/scripts/enrich.js ./scripts/enrich.js
+RUN mkdir -p scripts/legacy
+COPY --from=builder /app/scripts/legacy/report.mjs ./scripts/legacy/report.mjs
 
 # Copy production entrypoint script
 COPY docker-entrypoint.prod.sh ./docker-entrypoint.sh

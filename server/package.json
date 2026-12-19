@@ -14,7 +14,7 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db push",
     "db:seed": "tsx prisma/seed.ts",
-    "legacy:report": "tsx scripts/legacy/report.ts",
+    "legacy:report": "node scripts/legacy/report.mjs",
     "scrape": "tsx scripts/scrape.ts"
   },
   "dependencies": {

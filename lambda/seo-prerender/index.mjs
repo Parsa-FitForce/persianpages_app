@@ -99,6 +99,28 @@ function isHtmlResponse(response) {
   return false;
 }
 
+export function parseMetadataResponse(statusCode, body) {
+  const isExpectedStatus = Boolean(
+    statusCode
+      && (
+        (statusCode >= 200 && statusCode < 300)
+        || statusCode === 404
+        || statusCode === 410
+      )
+  );
+  if (!isExpectedStatus) return null;
+
+  try {
+    const parsed = JSON.parse(body);
+    return {
+      ...parsed,
+      statusCode: parsed.statusCode || statusCode,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function fetchJson(hostname, path) {
   return new Promise((resolve) => {
     const options = {
@@ -115,19 +137,7 @@ function fetchJson(hostname, path) {
       let body = '';
       res.on('data', (chunk) => { body += chunk; });
       res.on('end', () => {
-        if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
-          resolve(null);
-          return;
-        }
-        try {
-          const parsed = JSON.parse(body);
-          resolve({
-            ...parsed,
-            statusCode: parsed.statusCode || res.statusCode,
-          });
-        } catch {
-          resolve(null);
-        }
+        resolve(parseMetadataResponse(res.statusCode, body));
       });
     });
 
@@ -293,9 +303,11 @@ function applyRenderedResponse(response, data, html, { shellFallback = false } =
   response.status = String(statusCode);
   response.statusDescription = statusCode === 404
     ? 'Not Found'
-    : statusCode === 503
-      ? 'Service Unavailable'
-      : 'OK';
+    : statusCode === 410
+      ? 'Gone'
+      : statusCode === 503
+        ? 'Service Unavailable'
+        : 'OK';
   response.body = html;
   response.headers['content-type'] = [{ key: 'Content-Type', value: 'text/html; charset=utf-8' }];
   response.headers['cache-control'] = [{

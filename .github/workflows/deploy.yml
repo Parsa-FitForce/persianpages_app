@@ -77,6 +77,10 @@ jobs:
         working-directory: server
         run: npm run db:deploy
 
+      - name: Verify aggregate legacy report
+        working-directory: server
+        run: npm run legacy:report
+
       - name: Build backend
         working-directory: server
         run: npm run build
