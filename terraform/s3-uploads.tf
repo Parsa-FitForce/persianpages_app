@@ -65,6 +65,13 @@ resource "aws_iam_role_policy" "ecs_s3_uploads" {
           "s3:DeleteObject"
         ]
         Resource = "${aws_s3_bucket.uploads.arn}/*"
+      },
+      {
+        # HeadObject intentionally distinguishes an absent deterministic image
+        # (404) from an access failure (403) before an idempotent upload.
+        Effect   = "Allow"
+        Action   = ["s3:ListBucket"]
+        Resource = aws_s3_bucket.uploads.arn
       }
     ]
   })

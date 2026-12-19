@@ -185,6 +185,17 @@ interface LoadedImportSource {
   cleanup: () => Promise<void>;
 }
 
+export async function withImportSourceLifetime<T>(
+  operation: () => Promise<T>,
+  cleanup: () => Promise<void>,
+): Promise<T> {
+  try {
+    return await operation();
+  } finally {
+    await cleanup();
+  }
+}
+
 async function loadImportSource(arguments_: ImportArguments): Promise<LoadedImportSource> {
   const usesS3 = Boolean(arguments_.sourceBucket || arguments_.sourcePrefix);
   if (!usesS3) {
@@ -270,7 +281,7 @@ async function runManifestCommand(
   arguments_: ImportArguments,
 ): Promise<unknown> {
   const source = await loadImportSource(arguments_);
-  try {
+  return withImportSourceLifetime(async () => {
     const { manifest, manifestSha256, imageDirectory } = source;
     if (arguments_.batchId && arguments_.batchId !== manifest.batchId) {
       throw new Error('The explicit batch does not match the manifest batch');
@@ -312,9 +323,7 @@ async function runManifestCommand(
       imageStore,
       mode: arguments_.mode,
     });
-  } finally {
-    await source.cleanup();
-  }
+  }, source.cleanup);
 }
 
 async function main(): Promise<void> {
