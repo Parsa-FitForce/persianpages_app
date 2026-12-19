@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0, 1, and 2 complete
+Status: implementation in progress; Milestones 0, 1, 2, and 3 complete
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -208,6 +208,8 @@ Acceptance criteria:
 - New fields have safe defaults and do not require backfilling private data.
 
 ### Milestone 3: Build the offline extractor and validator
+
+Implementation note (December 18, 2026): the allowlisted streaming reader, deterministic extractor, strict validator, explicit category/location resolvers, sitemap reader, image sanitizer, safe aggregate reporter, and write-disabled import preview are implemented. Synthetic fixtures cover escaped quotes, Farsi character variants, `NULL`, escaped multiline text, duplicate IDs, malformed rows, excluded tables, and binary images. Two independent extractions of the protected source produced the same manifest SHA-256 (`d5fe93fd2ec040cb30f08921af7a1b70ee6d58de9b3b48c739e5b34eedc91e71`) and byte-identical sets of 357 sanitized WebP assets. All expected forensic totals matched exactly, all historical sitemap IDs resolved, no image was corrupt, and the generated aggregate report passed its contact/account-data exclusion scan. The private manifests and images remain under ignored `.private/` paths; only the public-safe aggregate result is documented in [legacy-extraction-report.md](legacy-extraction-report.md).
 
 Create a dedicated `server/scripts/legacy/` module with:
 

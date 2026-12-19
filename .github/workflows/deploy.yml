@@ -81,6 +81,14 @@ jobs:
         working-directory: server
         run: npm run legacy:report
 
+      - name: Type-check legacy recovery tools
+        working-directory: server
+        run: npm run legacy:typecheck
+
+      - name: Test legacy recovery tools with synthetic data
+        working-directory: server
+        run: npm run legacy:test
+
       - name: Build backend
         working-directory: server
         run: npm run build
