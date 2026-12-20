@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 through 8 operationally deployed; alarm delivery destination pending; Milestone 9 pilot review in progress
+Status: implementation in progress; Milestones 0 through 8 operationally deployed; alarm delivery destination pending; Milestone 9 pilot corrections staged inactive for QA, with activation pending
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -460,7 +460,7 @@ Acceptance criteria:
 
 ### Milestone 9: Review and activate records in waves
 
-Implementation note (December 20, 2026): pilot review and inactive-stage tooling are in progress with no review-stage production write yet. A private, ignored 10-record packet is bound to the canonical source-manifest hash; three records are `READY_FOR_QA`, six remain `HOLD`, and one is a duplicate. The validator now requires recent independent evidence, normalized corrected content, a unique Farsi description meeting the 300-character listing quality floor, explicit inherited-image approval, non-Iran country continuity, and aggregate-only output. The atomic review stager was rehearsed end to end against the actual 51-record manifest: three updates applied, a second resume made zero changes, all 51 listings remained inactive/unclaimed/unverified for publication, and all 59 routes remained `PENDING`. `READY_FOR_QA` does not activate a listing or legacy route.
+Implementation note (December 20, 2026): the 10-record pilot review is complete and its three `READY_FOR_QA` corrections were staged in production on deployed commit `689b69a`; six `HOLD` records and one duplicate were not modified. The immutable production image first reported exactly three updates, zero protected candidates, 51 safe inactive listings, and 59 safe pending routes in write-disabled mode. The atomic apply then changed exactly three records, and an immediate resume reported all three unchanged with `updatesApplied: 0`. Independent review-stage and base-import reports agreed on 51 total listings, zero active/claimed/phone-verified/owned, 48 `UNVERIFIED`, three review-stage `PENDING`, zero `VERIFIED`/`RETIRED`, 43 inherited photo references, and all 59 routes `PENDING`. The corrected records use unique 525–566-character Farsi descriptions; four unapproved inherited image references were removed. Browser and Googlebot checks confirmed that all three canonical paths and corresponding legacy paths still return controlled 404/noindex responses with no redirects, and no staged path appears in the sitemap. The full production smoke suite passed, the temporary private S3 prefix was deleted, and the normal ECS API service remained healthy. No listing or legacy route was activated.
 
 Record dispositions:
 
