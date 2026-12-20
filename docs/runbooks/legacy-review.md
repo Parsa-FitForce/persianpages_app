@@ -116,3 +116,16 @@ node scripts/legacy/review-activate.js \
 ```
 
 Expected reconciliation is 51 total listings, 3 active and externally verified, 48 inactive and `UNVERIFIED`, 0 claimed, 0 phone-verified, 0 owned, 3 sitemap-eligible, 55 pending routes, and 4 exact redirects. Verify each canonical page as a browser and Googlebot, each corresponding legacy URL as one 301 to its canonical page, and all three canonical URLs in the root sitemap. If any check fails, disable the import batch, which returns all batch listings inactive and all batch routes pending, then invalidate the affected listing, legacy, and sitemap paths.
+
+## Publish the remaining batch as noindex previews
+
+`legacy:publish-preview` is the fast publication path for imported diaspora records that have not completed current-business review. It makes safe, non-duplicate records publicly readable while preserving `UNVERIFIED`, unclaimed, ownerless, and phone-unverified state. Those records must remain outside every sitemap and fail standalone SEO eligibility. Reviewed `VERIFIED` records keep their existing status and sitemap eligibility.
+
+The command validates the canonical manifest and current pilot review packet, excludes `DUPLICATE` and `RETIRE` decisions, excludes exact canonical-identity conflicts, leaves country routes pending, and redirects only listing or alias routes whose target is published. Protected state or any newly SEO-eligible preview blocks the entire transaction.
+
+Use the same private S3 packet and exact hashes as the reviewed activation. Run `--dry-run` first. Apply and resume additionally require:
+
+- `LEGACY_PREVIEW_PUBLISH_WRITE_ENABLED=I_UNDERSTAND`;
+- `LEGACY_PREVIEW_PUBLISH_PRODUCTION_ENABLED=I_UNDERSTAND_PRODUCTION` in production.
+
+After apply, run `--resume`; it must report zero listing and route changes. Confirm the aggregate report, verify representative preview pages return 200 with `noindex`, verify the reviewed pages remain indexable, and confirm sitemap membership did not increase.

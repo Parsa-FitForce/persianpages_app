@@ -39,6 +39,7 @@ RUN npx esbuild scripts/legacy/review-stage.ts --bundle --platform=node --outfil
 
 # Compile the operator-only reviewed listing activator for one-off ECS tasks
 RUN npx esbuild scripts/legacy/review-activate.ts --bundle --platform=node --outfile=scripts/legacy/review-activate.js --external:@prisma/client --external:@aws-sdk/client-s3
+RUN npx esbuild scripts/legacy/preview-publish.ts --bundle --platform=node --outfile=scripts/legacy/preview-publish.js --external:@prisma/client --external:@aws-sdk/client-s3
 
 # Stage 2: Production
 FROM node:20-alpine AS production
@@ -70,6 +71,7 @@ COPY --from=builder /app/scripts/legacy/report.mjs ./scripts/legacy/report.mjs
 COPY --from=builder /app/scripts/legacy/import.js ./scripts/legacy/import.js
 COPY --from=builder /app/scripts/legacy/review-stage.js ./scripts/legacy/review-stage.js
 COPY --from=builder /app/scripts/legacy/review-activate.js ./scripts/legacy/review-activate.js
+COPY --from=builder /app/scripts/legacy/preview-publish.js ./scripts/legacy/preview-publish.js
 
 # Copy production entrypoint script
 COPY docker-entrypoint.prod.sh ./docker-entrypoint.sh

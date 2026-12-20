@@ -25,6 +25,11 @@ import {
   buildReviewActivationPlan,
   summarizeReviewActivationPlan,
 } from './review-activate.js';
+import {
+  applyPreviewPublish,
+  buildPreviewPublishPlan,
+  summarizePreviewPublishPlan,
+} from './preview-publish.js';
 import type { LegacyReviewPacket } from './review.js';
 
 const fixtureDirectory = path.resolve(process.cwd(), 'scripts/legacy/fixtures');
@@ -424,6 +429,79 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
       activatedUpdatedAt,
     );
 
+    const heldBeforePreview = await prisma.listing.findFirstOrThrow({
+      where: {
+        importBatchId: batchId,
+        verificationStatus: 'UNVERIFIED',
+      },
+    });
+    await prisma.listing.update({
+      where: { id: heldBeforePreview.id },
+      data: { placeId: 'synthetic-preview-place' },
+    });
+    await prisma.listing.create({
+      data: {
+        id: activationDuplicateId,
+        slug: `${activationDuplicateId}-preview`,
+        title: 'Synthetic active preview duplicate',
+        description: 'Synthetic external duplicate used only to prove preview exclusion handling.',
+        address: heldBeforePreview.address,
+        city: heldBeforePreview.city,
+        country: heldBeforePreview.country,
+        placeId: 'synthetic-preview-place',
+        photos: [],
+        source: 'test',
+        isActive: true,
+        isClaimed: false,
+        categoryId: heldBeforePreview.categoryId,
+      },
+    });
+    const duplicatePreviewPlan = await buildPreviewPublishPlan(stageOptions);
+    assert.equal(duplicatePreviewPlan.safeToApply, true);
+    assert.equal(duplicatePreviewPlan.safety.duplicateExclusions, 1);
+    assert.equal(duplicatePreviewPlan.listings.filter(({ action }) => action === 'excluded').length, 1);
+    await prisma.listing.delete({ where: { id: activationDuplicateId } });
+    await prisma.listing.update({
+      where: { id: heldBeforePreview.id },
+      data: { placeId: null },
+    });
+
+    const previewPlan = await buildPreviewPublishPlan(stageOptions);
+    assert.equal(previewPlan.safeToApply, true);
+    assert.deepEqual(
+      summarizePreviewPublishPlan(previewPlan, 'dry-run', false).listings,
+      {
+        total: 2,
+        publish: 1,
+        unchanged: 1,
+        excluded: 0,
+        protected: 0,
+      },
+    );
+    assert.equal(previewPlan.safety.seoEligibleBefore, 1);
+    assert.equal(previewPlan.safety.seoEligibleAfter, 1);
+    assert.equal(previewPlan.safety.newlySeoEligible, 0);
+    const previewApply = await applyPreviewPublish({ ...stageOptions, mode: 'apply' });
+    assert.equal(previewApply.listingsPublished, 1);
+    assert.equal(previewApply.after.listings.unchanged, 2);
+    assert.equal(previewApply.after.safety.listingsActiveAfter, 2);
+    assert.equal(previewApply.after.safety.listingsUnverifiedActiveAfter, 1);
+    assert.equal(previewApply.after.safety.newlySeoEligible, 0);
+    const previewListings = await prisma.listing.findMany({
+      where: { importBatchId: batchId },
+      orderBy: { legacyRecordId: 'asc' },
+    });
+    assert.equal(previewListings.every(({ isActive }) => isActive), true);
+    assert.equal(
+      isSeoEligibleListing(previewListings.find(({ verificationStatus }) => (
+        verificationStatus === 'UNVERIFIED'
+      ))!),
+      false,
+    );
+    const previewResume = await applyPreviewPublish({ ...stageOptions, mode: 'resume' });
+    assert.equal(previewResume.listingsPublished, 0);
+    assert.equal(previewResume.routesRedirected, 0);
+
     const countryRoute = routes.find(({ kind }) => kind === 'country')!;
     await prisma.legacyRoute.update({
       where: { id: countryRoute.id },
@@ -431,7 +509,7 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     });
     const malformedRoutePlan = await buildReviewActivationPlan(stageOptions);
     assert.equal(malformedRoutePlan.safeToApply, false);
-    assert.equal(malformedRoutePlan.safety.routesUnsafe, 1);
+    assert.equal(malformedRoutePlan.safety.routesUnsafe, 2);
     await prisma.legacyRoute.update({
       where: { id: countryRoute.id },
       data: { targetPath: countryRoute.targetPath },
@@ -469,10 +547,10 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     );
 
     const beforeDisable = await reportImportBatch(prisma, batchId);
-    assert.equal(beforeDisable.listings.active, 1);
+    assert.equal(beforeDisable.listings.active, 2);
     assert.deepEqual(beforeDisable.routes.dispositions, [
-      { disposition: 'PENDING', count: 4 - activatedRoutes.length },
-      { disposition: 'REDIRECT', count: activatedRoutes.length },
+      { disposition: 'PENDING', count: 1 },
+      { disposition: 'REDIRECT', count: 3 },
     ]);
     const disabled = await disableImportBatch(prisma, batchId);
     assert.deepEqual(disabled, { batchId, listingsDisabled: 2, routesPending: 4 });

@@ -22,6 +22,7 @@
     "legacy:review": "node --import tsx scripts/legacy/review.ts",
     "legacy:review-stage": "node --import tsx scripts/legacy/review-stage.ts",
     "legacy:review-activate": "node --import tsx scripts/legacy/review-activate.ts",
+    "legacy:publish-preview": "node --import tsx scripts/legacy/preview-publish.ts",
     "legacy:import": "node --import tsx scripts/legacy/import.ts",
     "legacy:import-preview": "node --import tsx scripts/legacy/import.ts --dry-run",
     "legacy:typecheck": "tsc -p scripts/legacy/tsconfig.json",
