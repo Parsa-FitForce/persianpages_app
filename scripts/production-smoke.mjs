@@ -149,6 +149,77 @@ async function checkSitemap() {
   assert.doesNotMatch(xml, /\/_legacy\/|\/search(?:<|\?)|\/login<|listings\.php|index\.php/);
   const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
   assert.equal(new Set(locations).size, locations.length, 'sitemap contains duplicate URLs');
+  assert(locations.length > 0 && locations.length <= 500, `unexpected sitemap size: ${locations.length}`);
+  assert(
+    locations.every((location) => location === `${SITE_URL}/` || location.startsWith(`${SITE_URL}/`)),
+    'sitemap contains a non-canonical host',
+  );
+  return locations;
+}
+
+function internalHtmlLinks(html, pageUrl) {
+  const links = [];
+  for (const match of html.matchAll(/<a\b[^>]*>/gi)) {
+    const href = attribute(match[0], 'href');
+    if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:')) continue;
+    try {
+      const resolved = new URL(href, pageUrl);
+      resolved.hash = '';
+      if (resolved.origin === SITE_URL) links.push(resolved.href);
+    } catch {}
+  }
+  return [...new Set(links)];
+}
+
+async function checkEverySitemapPage(locations) {
+  const pages = [];
+  const sitemapSet = new Set(locations);
+
+  // Keep modest concurrency so a post-deploy run exercises cold edge locations
+  // without manufacturing an API traffic spike.
+  for (let start = 0; start < locations.length; start += 4) {
+    const batch = locations.slice(start, start + 4);
+    pages.push(...await Promise.all(batch.map(async (url) => {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          'user-agent': GOOGLEBOT_AGENT,
+          'cache-control': 'no-cache',
+          pragma: 'no-cache',
+          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        },
+      });
+      assert.equal(response.status, 200, `sitemap page returned ${response.status}: ${url}`);
+      assert.match(response.headers.get('content-type') || '', /text\/html/i, `sitemap page content type: ${url}`);
+      const html = await response.text();
+      assertNoFailureBody(html, `sitemap page ${url}`);
+      assert(html.includes('<main'), `sitemap page has no main content: ${url}`);
+      assert(tagText(html, 'h1'), `sitemap page has no H1: ${url}`);
+      assert.equal(canonicalUrl(html), url, `sitemap page canonical mismatch: ${url}`);
+      assert(!robotsDirective(html).includes('noindex'), `sitemap page is noindex: ${url}`);
+      return {
+        url,
+        links: internalHtmlLinks(html, url),
+        bodyHash: hash(normalizeHtml(html)),
+      };
+    })));
+  }
+
+  const inbound = new Map(locations.map((url) => [url, 0]));
+  for (const page of pages) {
+    for (const link of page.links) {
+      if (sitemapSet.has(link)) inbound.set(link, (inbound.get(link) || 0) + 1);
+    }
+  }
+  const orphaned = locations.filter((url) => url !== `${SITE_URL}/` && (inbound.get(url) || 0) === 0);
+  assert.deepEqual(orphaned, [], `sitemap pages without an internal link: ${orphaned.join(', ')}`);
+  assert.equal(new Set(pages.map((page) => page.bodyHash)).size, pages.length, 'sitemap contains duplicate rendered pages');
+
+  return {
+    pages: pages.length,
+    listingPages: locations.filter((url) => url.includes('/listing/')).length,
+    browsePages: locations.filter((url) => url.includes('/browse/')).length,
+  };
 }
 
 const pages = [
@@ -206,7 +277,7 @@ const pages = [
 
 try {
   await checkReadiness();
-  await checkSitemap();
+  const sitemapLocations = await checkSitemap();
 
   const successfulBodyHashes = new Map();
   for (const page of pages) {
@@ -216,6 +287,7 @@ try {
       successfulBodyHashes.set(bodyHash, page.name);
     }
   }
+  const sitemapAudit = await checkEverySitemapPage(sitemapLocations);
 
   console.log(JSON.stringify({
     status: 'ok',
@@ -223,6 +295,7 @@ try {
     pages: pages.length,
     agents: 2,
     uniqueSuccessfulBodies: successfulBodyHashes.size,
+    sitemapAudit,
   }));
 } catch (error) {
   console.error(`Production smoke failed: ${error instanceof Error ? error.message : 'unknown error'}`);

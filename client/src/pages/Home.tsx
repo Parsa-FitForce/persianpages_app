@@ -37,7 +37,7 @@ export default function Home() {
     setLoading(true);
     Promise.all([
       categoriesApi.getAll(),
-      listingsApi.getFeatured({ limit: 12, country: selectedCountry?.name }),
+      listingsApi.getFeatured({ limit: 15, country: selectedCountry?.name }),
     ])
       .then(([categoryResponse, listingResponse]) => {
         if (cancelled) return;
@@ -157,7 +157,7 @@ export default function Home() {
       )}
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8" aria-labelledby="featured-heading">
-        <div className="mb-7 flex items-end justify-between gap-4"><div><h2 id="featured-heading" className="text-2xl font-black text-ink md:text-3xl">فهرست‌های کامل‌تر</h2><p className="mt-2 text-slate-600">صفحه‌هایی با اطلاعات تماس، وب‌سایت و جزئیات قابل مقایسه.</p></div><Link to={countryCode ? `/search?country=${countryCode}` : '/search'} className="text-sm font-bold text-primary-700">مشاهده همه</Link></div>
+        <div className="mb-7 flex items-end justify-between gap-4"><div><h2 id="featured-heading" className="text-2xl font-black text-ink md:text-3xl">صفحه‌های بررسی‌شده</h2><p className="mt-2 text-slate-600">اطلاعات تماس، وب‌سایت و جزئیات این کسب‌وکارها به‌تازگی بررسی شده است.</p></div><Link to={countryCode ? `/search?country=${countryCode}` : '/search'} className="text-sm font-bold text-primary-700">مشاهده همه</Link></div>
         {loading ? <div className="py-16 text-center text-slate-500">در حال بارگذاری کسب‌وکارها…</div> : listings.length === 0 ? <div className="rounded-2xl border border-dashed border-slate-300 p-12 text-center text-slate-500">هنوز فهرست کاملی برای این محدوده نداریم.</div> : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{listings.map((listing) => <ListingCard key={listing.id} listing={listing} />)}</div>}
       </section>
 

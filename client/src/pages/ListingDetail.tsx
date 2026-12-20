@@ -228,9 +228,11 @@ export default function ListingDetail() {
         {listing.photos.length > 0 && (
           <meta name="twitter:image" content={listing.photos[0]} />
         )}
-        <script type="application/ld+json">
-          {JSON.stringify(getLocalBusinessSchema(listing))}
-        </script>
+        {isSeoIndexable && (
+          <script type="application/ld+json">
+            {JSON.stringify(getLocalBusinessSchema(listing))}
+          </script>
+        )}
         <script type="application/ld+json">
           {JSON.stringify(getBreadcrumbSchema([
             { name: 'پرشین‌پیجز', url: '/' },

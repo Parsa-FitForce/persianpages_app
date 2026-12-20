@@ -94,5 +94,8 @@ test('crawler structured data preserves the English business identity', () => {
 
   assert.equal(jsonLd.name, 'نمونه تاریخی');
   assert.equal(jsonLd.alternateName, 'Historical Example');
-  assert.equal(jsonLd.additionalType, 'خدمات تخصصی تاریخی');
+  assert.deepEqual(jsonLd.keywords, ['خدمات تخصصی تاریخی']);
+  assert.equal('additionalType' in jsonLd, false);
+  assert.equal('image' in jsonLd, false);
+  assert.equal(jsonLd.address.addressCountry, 'CA');
 });

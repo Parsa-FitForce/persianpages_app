@@ -17,6 +17,8 @@ export default function ListingCard({ listing }: Props) {
       ? `${cityUrl}/${listing.category.slug}`
       : `/browse/${country.code}/category/${listing.category.slug}`
     : `/search?category=${listing.category.slug}`;
+  const hasReviewedInformation = listing.verificationStatus === 'VERIFIED'
+    && Boolean(listing.lastVerifiedAt);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white transition-[border-color,transform] hover:-translate-y-0.5 hover:border-primary-300">
@@ -26,10 +28,14 @@ export default function ListingCard({ listing }: Props) {
         ) : (
           <div className="atlas-grid grid h-full place-items-center bg-ink text-5xl" aria-hidden="true"><span className="drop-shadow-sm">{listing.category.icon}</span></div>
         )}
-        {(listing.isClaimed || listing.phoneVerified) && (
+        {(listing.isClaimed || listing.phoneVerified || hasReviewedInformation) && (
           <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-primary-800 shadow-sm">
             <svg className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.31a1 1 0 0 1-1.42 0l-3.25-3.276a1 1 0 1 1 1.42-1.408l2.54 2.56 6.54-6.594a1 1 0 0 1 1.414-.006Z" clipRule="evenodd" /></svg>
-            {listing.isClaimed ? 'مالک ثبت‌شده' : 'تلفن تأیید‌شده'}
+            {listing.isClaimed
+              ? 'مالک ثبت‌شده'
+              : listing.phoneVerified
+                ? 'تلفن تأیید‌شده'
+                : 'اطلاعات بررسی‌شده'}
           </span>
         )}
       </Link>

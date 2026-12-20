@@ -1,4 +1,5 @@
 import type { Listing } from '../types';
+import { countries } from '../i18n/locations';
 import { openingHoursSpecification } from './businessHours';
 import { resolveImageUrl } from './image';
 
@@ -43,14 +44,6 @@ export function getWebsiteSchema() {
     url: SITE_URL,
     description: 'راهنمای جامع کسب‌وکارهای ایرانی در سراسر جهان',
     inLanguage: ['fa', 'en'],
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: `${SITE_URL}/search?search={search_term_string}`,
-      },
-      'query-input': 'required name=search_term_string',
-    },
   };
 }
 
@@ -77,6 +70,7 @@ export function getLocalBusinessSchema(listing: Listing) {
       .map(([network, value]) => value ? normalizeSocialUrl(network, value) : null),
   ].filter((url): url is string => Boolean(url));
   const openingHours = openingHoursSpecification(listing.businessHours);
+  const countryCode = countries.find((country) => country.name === listing.country)?.code;
 
   const schema: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -92,13 +86,12 @@ export function getLocalBusinessSchema(listing: Listing) {
     inLanguage: 'fa',
     ...(listing.legacyCategoryLabel && {
       keywords: [listing.legacyCategoryLabel],
-      additionalType: listing.legacyCategoryLabel,
     }),
     address: {
       '@type': 'PostalAddress',
       streetAddress: listing.address,
       addressLocality: listing.city,
-      addressCountry: listing.country,
+      addressCountry: countryCode?.toUpperCase() || listing.country,
     },
   };
 

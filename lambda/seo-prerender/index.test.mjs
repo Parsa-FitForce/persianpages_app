@@ -72,6 +72,23 @@ test('returns a retryable 503 instead of leaking the S3 403 when metadata fails'
   assert.match(response.body, /صفحه موقتاً در دسترس نیست/);
 });
 
+test('retries one transient metadata failure before rendering a 503', async () => {
+  let metadataCalls = 0;
+  const handler = createHandler({
+    fetchJsonFn: async () => {
+      metadataCalls += 1;
+      return metadataCalls === 1 ? null : META;
+    },
+    getShellHtmlFn: async () => SHELL,
+  });
+
+  const response = await handler(event());
+
+  assert.equal(metadataCalls, 2);
+  assert.equal(response.status, '200');
+  assert.match(response.body, /کسب‌وکارهای ایرانی در آمریکا/);
+});
+
 test('preserves structured metadata 404 responses as real noindex pages', async () => {
   const notFound = parseMetadataResponse(404, JSON.stringify({
     title: 'صفحه یافت نشد | PersianPages',

@@ -5,6 +5,8 @@ Recorded: December 15, 2026
 
 Detailed execution plan: [seo-recovery-implementation-plan.md](seo-recovery-implementation-plan.md)
 
+Active growth plan: [seo-growth-plan.md](seo-growth-plan.md)
+
 ## Executive finding
 
 PersianPages did not originally lose its search visibility because of the 2026 rebuild or a Google penalty. The decisive failure began on February 11, 2022, when every database-backed PHP page started returning the same database authentication error with HTTP 200.

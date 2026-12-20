@@ -366,19 +366,18 @@ export function localBusinessJsonLd(listing: {
       ? { alternateName: listing.titleEn.trim() }
       : {}),
     description: listing.description,
-    image: listing.photos.length > 0 ? listing.photos : DEFAULT_IMAGE,
+    ...(listing.photos.length > 0 && { image: listing.photos.map(absoluteUrl) }),
     url: pageUrl,
     mainEntityOfPage: pageUrl,
     inLanguage: 'fa',
     ...(listing.legacyCategoryLabel && {
       keywords: [listing.legacyCategoryLabel],
-      additionalType: listing.legacyCategoryLabel,
     }),
     address: {
       '@type': 'PostalAddress',
       streetAddress: listing.address,
       addressLocality: listing.city,
-      addressCountry: listing.country,
+      addressCountry: countryCodeFromFa(listing.country)?.toUpperCase() || listing.country,
     },
     ...(listing.phone && { telephone: listing.phone }),
     ...(listing.latitude && listing.longitude && {
@@ -539,10 +538,20 @@ function renderBrowseBody(opts: {
   content: BrowsePageContent;
   listings: BrowseListing[];
   totalCount: number;
+  listHeading?: string;
   breadcrumbs?: BreadcrumbItem[];
   navSections?: { heading: string; links: NavLink[] }[];
 }): string {
-  const { h1, englishHeading, content, listings, totalCount, breadcrumbs = [], navSections = [] } = opts;
+  const {
+    h1,
+    englishHeading,
+    content,
+    listings,
+    totalCount,
+    listHeading = 'نتایج این راهنما',
+    breadcrumbs = [],
+    navSections = [],
+  } = opts;
   const items = listings
     .map((l) => {
       const href = `/listing/${l.slug || l.id}`;
@@ -552,7 +561,10 @@ function renderBrowseBody(opts: {
     .join('');
   const navHtml = navSections.map((s) => renderNavLinks(s.heading, s.links)).join('');
   const guideHtml = `<section><h2>${esc(content.overviewHeading)}</h2>${content.paragraphs.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('')}<h3>${esc(content.checklistHeading)}</h3><ul>${content.checklist.map((item) => `<li>${esc(item)}</li>`).join('')}</ul><p>${esc(content.accuracyNote)}</p></section>`;
-  return `<main>${renderBreadcrumbs(breadcrumbs)}<h1>${esc(h1)}</h1>${englishHeading ? `<p lang="en" dir="ltr">${esc(englishHeading)}</p>` : ''}<p>${esc(content.intro)}</p><p>تعداد کل: ${totalCount}</p><ul>${items}</ul>${navHtml}${guideHtml}</main>`;
+  const listingHtml = items
+    ? `<section><h2>${esc(listHeading)}</h2><ul>${items}</ul></section>`
+    : '';
+  return `<main>${renderBreadcrumbs(breadcrumbs)}<h1>${esc(h1)}</h1>${englishHeading ? `<p lang="en" dir="ltr">${esc(englishHeading)}</p>` : ''}<p>${esc(content.intro)}</p><p>تعداد کل: ${totalCount}</p>${listingHtml}${navHtml}${guideHtml}</main>`;
 }
 
 const DAY_LABELS_FA: Record<string, string> = {
@@ -791,7 +803,10 @@ router.get('/home', async (_req: Request, res: Response) => {
       listings,
       isSeoEligibleBrowseSource
     );
-    const recentListings = selectCanonicalListings(listings).slice(0, 12);
+    // Keep the complete first recovery wave directly linked from the homepage.
+    // Wave 1 is capped at 15 records, so none of its indexable listing pages
+    // depend on sitemap-only discovery.
+    const recentListings = selectCanonicalListings(listings).slice(0, 15);
     const countryCounts = new Map<string, number>();
     const priorityPageCounts = new Map<string, { count: number; label: string; href: string }>();
     const addPriorityPage = (key: string, label: string, href: string) => {
@@ -848,6 +863,7 @@ router.get('/home', async (_req: Request, res: Response) => {
       content,
       listings: recentListings,
       totalCount: canonicalListings.length,
+      listHeading: 'کسب‌وکارهای دارای اطلاعات بررسی‌شده',
       navSections: [
         { heading: 'کشورهای پربازدید', links: countryLinks },
         { heading: 'راهنماهای محبوب شهر و تخصص', links: priorityBrowseLinks },
@@ -1414,7 +1430,7 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         noindex: !seoDecision.seoIndexable,
         bodyHtml,
         jsonLd: [
-          localBusinessJsonLd(listing),
+          ...(seoDecision.seoIndexable ? [localBusinessJsonLd(listing)] : []),
           breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
         ],
       });

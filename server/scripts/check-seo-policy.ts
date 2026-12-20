@@ -1,6 +1,7 @@
 import {
   EXTERNAL_VERIFICATION_MAX_AGE_MS,
   getListingSeoDecision,
+  isSeoEligibleBrowseSource,
   isSeoEligibleListing,
   MIN_INDEXABLE_BROWSE_LISTINGS,
   selectCanonicalListings,
@@ -45,6 +46,22 @@ function assert(condition: unknown, message: string) {
 }
 
 assert(MIN_INDEXABLE_BROWSE_LISTINGS >= 25, 'Browse pages must concentrate indexing on substantial hubs.');
+assert(
+  !isSeoEligibleBrowseSource(listing({ source: 'legacy' })),
+  'Unverified recovered legacy records must not dilute indexable browse hubs.'
+);
+assert(
+  isSeoEligibleBrowseSource(listing({
+    source: 'legacy',
+    verificationStatus: 'VERIFIED',
+    lastVerifiedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+  })),
+  'Currently verified recovered legacy records should support browse hubs.'
+);
+assert(
+  isSeoEligibleBrowseSource(listing()),
+  'Complete modern browse records should retain the existing hub policy.'
+);
 assert(!isSeoEligibleListing(listing()), 'Unclaimed imported listings must not create standalone indexable pages.');
 assert(isSeoEligibleListing(listing({ isClaimed: true })), 'Claimed rich listings should be indexable.');
 assert(isSeoEligibleListing(listing({ phoneVerified: true })), 'Phone-verified rich listings should be indexable.');

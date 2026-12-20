@@ -4,6 +4,8 @@ Status: implementation in progress; Milestones 0 through 8 operationally deploye
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
+Active growth execution: [seo-growth-plan.md](seo-growth-plan.md)
+
 ## 1. Objective
 
 Recover the valuable parts of the pre-2022 PersianPages search footprint without reintroducing the legacy PHP application or publishing stale data as current.

@@ -37,6 +37,14 @@ function normalize(value: string | null | undefined): string {
 }
 
 export function isSeoEligibleBrowseSource(listing: SeoListing): boolean {
+  // Recovered legacy records are intentionally published as noindex previews
+  // before review. Do not let those historical, potentially stale records
+  // dilute an otherwise indexable browse hub until they have a current trust
+  // signal. Modern scraped records retain the existing completeness policy.
+  if (listing.source === 'legacy' && !hasCurrentTrustSignal(listing)) {
+    return false;
+  }
+
   const hasBusinessHours = Boolean(
     listing.businessHours
       && typeof listing.businessHours === 'object'

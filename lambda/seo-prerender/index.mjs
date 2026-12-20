@@ -1,6 +1,8 @@
 import https from 'https';
 
 const REQUEST_TIMEOUT_MS = 10000;
+const METADATA_MAX_ATTEMPTS = 2;
+const METADATA_RETRY_DELAY_MS = 150;
 const SHELL_CACHE_TTL_MS = 60000;
 const HTTPS_AGENT = new https.Agent({ keepAlive: true, maxSockets: 4 });
 let cachedShellHtml = null;
@@ -151,6 +153,17 @@ function fetchJson(hostname, path) {
     req.on('timeout', () => { req.destroy(); resolve(null); });
     req.end();
   });
+}
+
+async function fetchMetadataWithRetry(fetchJsonFn, hostname, path) {
+  for (let attempt = 1; attempt <= METADATA_MAX_ATTEMPTS; attempt += 1) {
+    const data = await fetchJsonFn(hostname, path);
+    if (data) return data;
+    if (attempt < METADATA_MAX_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, METADATA_RETRY_DELAY_MS));
+    }
+  }
+  return null;
 }
 
 function fetchHtml(hostname, path) {
@@ -429,7 +442,11 @@ export function createHandler({
     const route = parseRoute(request.uri);
 
     if (route?.type.startsWith('legacy-')) {
-      const data = await fetchJsonFn('api.persianpages.com', route.metaPath);
+      const data = await fetchMetadataWithRetry(
+        fetchJsonFn,
+        'api.persianpages.com',
+        route.metaPath,
+      );
       if (!data) return applyTransientResponse(response, request.uri);
 
       const statusCode = Number(data.statusCode);
@@ -469,7 +486,11 @@ export function createHandler({
         nofollow: true,
       });
     } else {
-      dataPromise = fetchJsonFn('api.persianpages.com', route.metaPath);
+      dataPromise = fetchMetadataWithRetry(
+        fetchJsonFn,
+        'api.persianpages.com',
+        route.metaPath,
+      );
     }
 
     // These network requests used to run sequentially inside a five-second

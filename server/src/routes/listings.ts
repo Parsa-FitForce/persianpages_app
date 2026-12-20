@@ -183,7 +183,7 @@ router.get('/browse', async (req: Request, res: Response) => {
 router.get('/featured', async (req: Request, res: Response) => {
   try {
     const country = typeof req.query.country === 'string' ? req.query.country.trim() : '';
-    const limit = Math.min(12, Math.max(1, Number.parseInt(String(req.query.limit || '12'), 10) || 12));
+    const limit = Math.min(15, Math.max(1, Number.parseInt(String(req.query.limit || '15'), 10) || 15));
     const allListings = await prisma.listing.findMany({
       where: { isActive: true },
       include: {
