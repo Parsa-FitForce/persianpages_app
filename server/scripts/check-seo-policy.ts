@@ -56,6 +56,15 @@ assert(
   'Recently externally verified rich listings should be indexable.'
 );
 assert(
+  isSeoEligibleListing(listing({
+    photos: [],
+    businessHours: null,
+    verificationStatus: 'VERIFIED',
+    lastVerifiedAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+  })),
+  'A current external verification must itself satisfy the rich-signal requirement.'
+);
+assert(
   !isSeoEligibleListing(listing({
     verificationStatus: 'VERIFIED',
     lastVerifiedAt: new Date(Date.now() - EXTERNAL_VERIFICATION_MAX_AGE_MS - 1000),

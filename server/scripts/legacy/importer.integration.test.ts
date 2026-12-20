@@ -5,6 +5,7 @@ import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
 import test from 'node:test';
 import { canReadListing } from '../../src/utils/listingVisibility.js';
+import { isSeoEligibleListing } from '../../src/utils/seo.js';
 import { extractLegacyData } from './extract.js';
 import {
   LocalLegacyImageStore,
@@ -19,11 +20,17 @@ import {
   buildReviewStagePlan,
   summarizeReviewStagePlan,
 } from './review-stage.js';
+import {
+  applyReviewActivation,
+  buildReviewActivationPlan,
+  summarizeReviewActivationPlan,
+} from './review-activate.js';
 import type { LegacyReviewPacket } from './review.js';
 
 const fixtureDirectory = path.resolve(process.cwd(), 'scripts/legacy/fixtures');
 const batchId = 'synthetic-import-integration';
 const blockerId = 'legacy-import-test-slug-blocker';
+const activationDuplicateId = 'legacy-activation-test-duplicate';
 
 function assertDisposableDatabase(): void {
   const value = process.env.DATABASE_URL;
@@ -50,6 +57,7 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     await prisma.legacyRoute.deleteMany({ where: { importBatchId: batchId } });
     await prisma.listing.deleteMany({ where: { importBatchId: batchId } });
     await prisma.listing.deleteMany({ where: { id: blockerId } });
+    await prisma.listing.deleteMany({ where: { id: activationDuplicateId } });
 
     const existingCategory = await prisma.category.findUnique({ where: { slug: 'restaurant' } });
     const category = existingCategory || await prisma.category.create({
@@ -241,7 +249,7 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
               url: 'https://business.example/current',
               checkedAt: reviewedAt.toISOString(),
               sourceType: 'official',
-              supports: ['identity', 'status', 'address', 'phone', 'services'],
+              supports: ['identity', 'status', 'address', 'phone', 'services', 'website'],
             },
             {
               url: 'https://directory.example/current',
@@ -255,7 +263,7 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
             titleEn: 'Reviewed Example Restaurant',
             description: 'این توضیح بازبینی‌شده اطلاعات روشن و دقیق درباره خدمات رستوران نمونه را برای کاربران فارسی‌زبان ارائه می‌کند. متن آزمایشی نوع خدمات، موقعیت فعالیت، راه تماس و ارتباط با مشتری را بدون ادعای تأییدنشده توضیح می‌دهد. اطلاعات از دو منبع مستقل تازه گردآوری شده و فقط برای مرحله کنترل کیفیت در رکورد غیرفعال ذخیره می‌شود. این صفحه تا زمان بررسی نهایی، تأیید مالک و تصمیم جداگانه انتشار در دسترس عموم یا موتورهای جست‌وجو قرار نمی‌گیرد.',
             phone: '+14165550101',
-            website: null,
+            website: 'https://reviewed.example',
             address: '101 Review Street, Toronto, ON A1A 1A1',
             cityNameEn: readySource.city.nameEn,
             cityNameFa: readySource.city.nameFa,
@@ -335,12 +343,93 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
       stagedUpdatedAt,
     );
 
+    await prisma.listing.update({
+      where: { id: staged.id },
+      data: { title: 'Unsafe post-review mutation' },
+    });
+    const mutatedActivationPlan = await buildReviewActivationPlan(stageOptions);
+    assert.equal(mutatedActivationPlan.safeToApply, false);
+    assert.equal(mutatedActivationPlan.candidates[0].action, 'protected');
+    await prisma.listing.update({
+      where: { id: staged.id },
+      data: { title: review.records[0].proposed!.title },
+    });
+
+    await prisma.listing.create({
+      data: {
+        id: activationDuplicateId,
+        slug: activationDuplicateId,
+        title: 'Synthetic active duplicate',
+        description: 'Synthetic active duplicate used only to prove activation conflict handling.',
+        address: staged.address,
+        city: staged.city,
+        country: staged.country,
+        photos: [],
+        source: 'test',
+        isActive: true,
+        isClaimed: false,
+        categoryId: staged.categoryId,
+      },
+    });
+    const duplicateActivationPlan = await buildReviewActivationPlan(stageOptions);
+    assert.equal(duplicateActivationPlan.safeToApply, false);
+    assert.equal(duplicateActivationPlan.safety.duplicateConflicts, 1);
+    assert.equal(duplicateActivationPlan.candidates[0].action, 'protected');
+    await prisma.listing.delete({ where: { id: activationDuplicateId } });
+
+    const activationPlan = await buildReviewActivationPlan(stageOptions);
+    assert.equal(activationPlan.safeToApply, true);
+    assert.deepEqual(
+      summarizeReviewActivationPlan(activationPlan, 'dry-run', false).candidates,
+      {
+        total: 1,
+        activate: 1,
+        unchanged: 0,
+        protected: 0,
+      },
+    );
+    assert.equal(activationPlan.safety.readySeoEligible, 1);
+    assert.equal(activationPlan.safety.nonReadyUntouched, 1);
+    assert.equal(activationPlan.safety.readyRoutes >= 1, true);
+
+    const activationApply = await applyReviewActivation({ ...stageOptions, mode: 'apply' });
+    assert.equal(activationApply.listingsActivated, 1);
+    assert.equal(activationApply.routesRedirected, activationPlan.safety.readyRoutes);
+    assert.equal(activationApply.after.candidates.unchanged, 1);
+    assert.equal(activationApply.after.routes.protected, 0);
+    const activated = await prisma.listing.findUniqueOrThrow({ where: { id: staged.id } });
+    assert.equal(activated.isActive, true);
+    assert.equal(activated.isClaimed, false);
+    assert.equal(activated.phoneVerified, false);
+    assert.equal(activated.userId, null);
+    assert.equal(activated.verificationStatus, 'VERIFIED');
+    assert.equal(activated.verificationMethod, `legacy-review:${reviewSha256}`);
+    assert.equal(activated.lastVerifiedAt?.toISOString(), reviewedAt.toISOString());
+    assert.equal(canReadListing(activated), true);
+    assert.equal(isSeoEligibleListing(activated), true);
+    const activatedRoutes = await prisma.legacyRoute.findMany({
+      where: { importBatchId: batchId, targetListingId: activated.id },
+      orderBy: { key: 'asc' },
+    });
+    assert.equal(activatedRoutes.length, activationPlan.safety.readyRoutes);
+    assert.equal(activatedRoutes.every(({ disposition }) => disposition === 'REDIRECT'), true);
+
+    const activatedUpdatedAt = activated.updatedAt.toISOString();
+    const activationResume = await applyReviewActivation({ ...stageOptions, mode: 'resume' });
+    assert.equal(activationResume.listingsActivated, 0);
+    assert.equal(activationResume.routesRedirected, 0);
+    assert.equal(activationResume.before.candidates.unchanged, 1);
+    assert.equal(
+      (await prisma.listing.findUniqueOrThrow({ where: { id: activated.id } })).updatedAt.toISOString(),
+      activatedUpdatedAt,
+    );
+
     const countryRoute = routes.find(({ kind }) => kind === 'country')!;
     await prisma.legacyRoute.update({
       where: { id: countryRoute.id },
       data: { targetPath: '/browse/not-the-reviewed-country' },
     });
-    const malformedRoutePlan = await buildReviewStagePlan(stageOptions);
+    const malformedRoutePlan = await buildReviewActivationPlan(stageOptions);
     assert.equal(malformedRoutePlan.safeToApply, false);
     assert.equal(malformedRoutePlan.safety.routesUnsafe, 1);
     await prisma.legacyRoute.update({
@@ -348,11 +437,6 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
       data: { targetPath: countryRoute.targetPath },
     });
 
-    await prisma.listing.update({ where: { id: imported[0].id }, data: { isActive: true } });
-    await prisma.legacyRoute.update({
-      where: { id: routes[0].id },
-      data: { disposition: 'REDIRECT' },
-    });
     const blockedStagePlan = await buildReviewStagePlan(stageOptions);
     assert.equal(blockedStagePlan.safeToApply, false);
     assert.equal(blockedStagePlan.candidates[0].action, 'protected');
@@ -387,8 +471,8 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     const beforeDisable = await reportImportBatch(prisma, batchId);
     assert.equal(beforeDisable.listings.active, 1);
     assert.deepEqual(beforeDisable.routes.dispositions, [
-      { disposition: 'PENDING', count: 3 },
-      { disposition: 'REDIRECT', count: 1 },
+      { disposition: 'PENDING', count: 4 - activatedRoutes.length },
+      { disposition: 'REDIRECT', count: activatedRoutes.length },
     ]);
     const disabled = await disableImportBatch(prisma, batchId);
     assert.deepEqual(disabled, { batchId, listingsDisabled: 2, routesPending: 4 });
@@ -401,6 +485,7 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     await prisma.legacyRoute.deleteMany({ where: { importBatchId: batchId } });
     await prisma.listing.deleteMany({ where: { importBatchId: batchId } });
     await prisma.listing.deleteMany({ where: { id: blockerId } });
+    await prisma.listing.deleteMany({ where: { id: activationDuplicateId } });
     if (createdCategoryId) {
       await prisma.category.deleteMany({ where: { id: createdCategoryId } });
     }

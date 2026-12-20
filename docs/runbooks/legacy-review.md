@@ -93,3 +93,26 @@ node scripts/legacy/review-stage.js \
 ```
 
 Expected pilot reconciliation is 51 total listings, 0 active, 0 claimed, 0 phone-verified, 0 owned, 48 `UNVERIFIED`, 3 review-stage `PENDING`, 0 `VERIFIED`, 0 `RETIRED`, and all 59 routes `PENDING`. The three records remain API-inaccessible, absent from every sitemap, unclaimable, and non-indexable. Delete the temporary private S3 prefix after reconciliation.
+
+## Activate reviewed listings
+
+`legacy:review-activate` publishes only records marked `READY_FOR_QA` in the same immutable review packet. It refuses altered staged content, active duplicate identities, missing SEO requirements, non-canonical candidates, changed route structure, any modified non-ready listing, or any route outside its exact pending/activated state. A current external review counts as a rich listing signal, but the existing description, identity, contact, canonical-deduplication, and review-recency requirements still apply.
+
+Run the exact packet against a disposable database first. The pilot dry run must report three activation candidates, three SEO-eligible candidates, zero duplicate conflicts, 48 untouched non-ready listings, and four route changes: three exact listing-ID routes and one reviewed alias. Country routes and every non-ready listing route remain pending.
+
+Production apply requires all of the following independent confirmations:
+
+- exact `--confirm-manifest-sha` from the canonical manifest;
+- exact `--confirm-review-sha` from the staged packet;
+- `LEGACY_REVIEW_ACTIVATE_WRITE_ENABLED=I_UNDERSTAND`;
+- `LEGACY_REVIEW_ACTIVATE_PRODUCTION_ENABLED=I_UNDERSTAND_PRODUCTION`.
+
+After apply, immediately run `--resume` with the same immutable image, source prefix, hashes, and write gates. It must report `listingsActivated: 0`, `routesRedirected: 0`, all three candidates unchanged, and all 59 routes unchanged. Then run:
+
+```bash
+node scripts/legacy/review-activate.js \
+  --report \
+  --batch <batch>
+```
+
+Expected reconciliation is 51 total listings, 3 active and externally verified, 48 inactive and `UNVERIFIED`, 0 claimed, 0 phone-verified, 0 owned, 3 sitemap-eligible, 55 pending routes, and 4 exact redirects. Verify each canonical page as a browser and Googlebot, each corresponding legacy URL as one 301 to its canonical page, and all three canonical URLs in the root sitemap. If any check fails, disable the import batch, which returns all batch listings inactive and all batch routes pending, then invalidate the affected listing, legacy, and sitemap paths.

@@ -45,7 +45,8 @@ export function isSeoEligibleBrowseSource(listing: SeoListing): boolean {
   const hasRichSignal = listing.photos.length > 0
     || hasBusinessHours
     || listing.isClaimed
-    || listing.phoneVerified;
+    || listing.phoneVerified
+    || hasCurrentTrustSignal(listing);
 
   return Boolean(
     listing.isActive

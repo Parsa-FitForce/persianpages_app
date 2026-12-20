@@ -23,7 +23,7 @@ type StageDatabase = PrismaClient | Prisma.TransactionClient;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/;
 const REVIEW_METHOD_PREFIX = 'legacy-review:';
 
-interface ExpectedStageListing {
+export interface ExpectedStageListing {
   title: string;
   titleEn: string;
   description: string;
@@ -179,7 +179,7 @@ function approvedPhotoUrls(
   });
 }
 
-function expectedStageListing(
+export function expectedStageListing(
   listing: Listing,
   source: LegacyListingManifestRecord,
   proposed: ProposedListingContent,
@@ -213,14 +213,14 @@ function expectedStageListing(
   };
 }
 
-interface ExpectedReviewRoute {
+export interface ExpectedReviewRoute {
   kind: 'listing' | 'alias' | 'country';
   legacyListingId: number | null;
   targetListingId: string | null;
   targetPath: string;
 }
 
-function expectedReviewRoutes(
+export function expectedReviewRoutes(
   manifest: LegacyManifest,
   listingByLegacyId: Map<number, Listing>,
 ): Map<string, ExpectedReviewRoute> {
