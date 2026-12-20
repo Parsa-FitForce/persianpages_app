@@ -581,6 +581,49 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
       now: promotionReviewedAt,
       strictExpectedCounts: false,
     };
+
+    await prisma.listing.update({
+      where: { id: activated.id },
+      data: {
+        isActive: false,
+        verificationStatus: 'RETIRED',
+        verificationMethod: 'legacy-retirement:synthetic-source-record',
+        lastVerifiedAt: null,
+      },
+    });
+    for (const route of activatedRoutes) {
+      await prisma.legacyRoute.update({
+        where: { id: route.id },
+        data: { disposition: 'GONE', targetPath: null },
+      });
+    }
+    const managedRetirementPlan = await buildReviewPromotionPlan(promotionOptions);
+    assert.equal(
+      managedRetirementPlan.safeToApply,
+      true,
+      JSON.stringify(summarizeReviewPromotionPlan(managedRetirementPlan, 'dry-run', false)),
+    );
+    assert.equal(managedRetirementPlan.safety.routesGoneAfter, activatedRoutes.length);
+    assert.equal(managedRetirementPlan.routes.every(({ action }) => action === 'unchanged'), true);
+    await prisma.listing.update({
+      where: { id: activated.id },
+      data: {
+        isActive: activated.isActive,
+        verificationStatus: activated.verificationStatus,
+        verificationMethod: activated.verificationMethod,
+        lastVerifiedAt: activated.lastVerifiedAt,
+      },
+    });
+    for (const route of activatedRoutes) {
+      await prisma.legacyRoute.update({
+        where: { id: route.id },
+        data: {
+          disposition: route.disposition,
+          targetPath: route.targetPath,
+        },
+      });
+    }
+
     const promotionPlan = await buildReviewPromotionPlan(promotionOptions);
     assert.equal(
       promotionPlan.safeToApply,

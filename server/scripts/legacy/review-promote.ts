@@ -67,8 +67,8 @@ interface PlannedPromotionRoute {
   currentTargetPath: string | null;
   currentDisposition: LegacyRoute['disposition'];
   expectedTargetListingId: string | null;
-  expectedTargetPath: string;
-  expectedDisposition: 'PENDING' | 'REDIRECT';
+  expectedTargetPath: string | null;
+  expectedDisposition: 'PENDING' | 'REDIRECT' | 'GONE';
   action: RouteAction;
   reason?: string;
 }
@@ -91,6 +91,7 @@ export interface ReviewPromotionSafety {
   routesTotal: number;
   routesPendingAfter: number;
   routesRedirectAfter: number;
+  routesGoneAfter: number;
   routesProtected: number;
 }
 
@@ -203,12 +204,26 @@ export function isAcceptedNonReviewedPromotionState(
   ) {
     return Boolean(
       listing.verificationMethod?.match(/^legacy-review:[a-f0-9]{64}$/)
-      || listing.verificationMethod?.match(
-        /^legacy-retirement:[a-z0-9][a-z0-9._-]{2,100}$/,
-      )
+      || isManagedLegacyRetirementState(listing)
     );
   }
   return false;
+}
+
+export function isManagedLegacyRetirementState(
+  listing: Pick<
+    Listing,
+    'isActive' | 'verificationStatus' | 'verificationMethod' | 'lastVerifiedAt'
+  >,
+): boolean {
+  return Boolean(
+    !listing.isActive
+    && listing.verificationStatus === 'RETIRED'
+    && listing.lastVerifiedAt == null
+    && listing.verificationMethod?.match(
+      /^legacy-retirement:[a-z0-9][a-z0-9._-]{2,100}$/,
+    )
+  );
 }
 
 function isExpectedRetiredState(listing: Listing, reviewSha256: string): boolean {
@@ -258,8 +273,8 @@ function routeMatchesDesired(
   manifest: LegacyManifest,
   expected: ExpectedReviewRoute | undefined,
   targetListingId: string | null,
-  targetPath: string,
-  disposition: 'PENDING' | 'REDIRECT',
+  targetPath: string | null,
+  disposition: 'PENDING' | 'REDIRECT' | 'GONE',
 ): boolean {
   return Boolean(
     expected
@@ -555,18 +570,26 @@ export async function buildReviewPromotionPlan(
     const duplicateTarget = expected?.targetListingId
       ? duplicateTargetByListingId.get(expected.targetListingId)
       : undefined;
+    const sourceTarget = expected?.targetListingId
+      ? simulatedById.get(expected.targetListingId)
+      : undefined;
+    const sourceIsManagedRetirement = Boolean(
+      sourceTarget && isManagedLegacyRetirementState(sourceTarget),
+    );
     const expectedTargetListingId = duplicateTarget?.id || expected?.targetListingId || null;
     const expectedTargetPath = duplicateTarget
       ? `/listing/${duplicateTarget.slug}`
-      : expected?.targetPath || '';
+      : (sourceIsManagedRetirement ? null : expected?.targetPath || null);
     const finalTarget = expectedTargetListingId
       ? simulatedById.get(expectedTargetListingId) || externalActiveListings.find(({ id }) => (
         id === expectedTargetListingId
       ))
       : undefined;
-    const expectedDisposition: 'PENDING' | 'REDIRECT' = expected?.kind === 'country'
+    const expectedDisposition: 'PENDING' | 'REDIRECT' | 'GONE' = expected?.kind === 'country'
       ? 'PENDING'
-      : (finalTarget?.isActive ? 'REDIRECT' : 'PENDING');
+      : (sourceIsManagedRetirement
+        ? 'GONE'
+        : (finalTarget?.isActive ? 'REDIRECT' : 'PENDING'));
     const base = {
       routeId: route.id,
       key: route.key,
@@ -578,7 +601,7 @@ export async function buildReviewPromotionPlan(
       expectedTargetPath,
       expectedDisposition,
     };
-    if (!expected || !expectedTargetPath) {
+    if (!expected || (expectedTargetPath == null && expectedDisposition !== 'GONE')) {
       return { ...base, action: 'protected', reason: 'route is missing its manifest-derived target' };
     }
     const sourceTargetPlan = expected.targetListingId
@@ -661,6 +684,9 @@ export async function buildReviewPromotionPlan(
     )).length,
     routesRedirectAfter: plannedRoutes.filter(({ expectedDisposition: disposition }) => (
       disposition === 'REDIRECT'
+    )).length,
+    routesGoneAfter: plannedRoutes.filter(({ expectedDisposition: disposition }) => (
+      disposition === 'GONE'
     )).length,
     routesProtected,
   };

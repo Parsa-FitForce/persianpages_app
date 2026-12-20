@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isAcceptedNonReviewedPromotionState } from './review-promote.js';
+import {
+  isAcceptedNonReviewedPromotionState,
+  isManagedLegacyRetirementState,
+} from './review-promote.js';
 
 const unverified = {
   isActive: true,
@@ -23,6 +26,12 @@ test('promotion accepts only known steady states for records outside the wave', 
     verificationMethod: 'legacy-retirement:synthetic-source-record',
     lastVerifiedAt: null,
   }), true);
+  assert.equal(isManagedLegacyRetirementState({
+    isActive: false,
+    verificationStatus: 'RETIRED',
+    verificationMethod: 'legacy-retirement:synthetic-source-record',
+    lastVerifiedAt: null,
+  }), true);
 });
 
 test('promotion rejects arbitrary or contradictory retirement states', () => {
@@ -30,6 +39,12 @@ test('promotion rejects arbitrary or contradictory retirement states', () => {
     isActive: false,
     verificationStatus: 'RETIRED',
     verificationMethod: 'manual-retirement',
+    lastVerifiedAt: null,
+  }), false);
+  assert.equal(isManagedLegacyRetirementState({
+    isActive: false,
+    verificationStatus: 'RETIRED',
+    verificationMethod: `legacy-review:${'a'.repeat(64)}`,
     lastVerifiedAt: null,
   }), false);
   assert.equal(isAcceptedNonReviewedPromotionState({
