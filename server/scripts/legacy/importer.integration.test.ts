@@ -14,6 +14,12 @@ import {
   reportImportBatch,
   summarizeImportPlan,
 } from './importer.js';
+import {
+  applyReviewStage,
+  buildReviewStagePlan,
+  summarizeReviewStagePlan,
+} from './review-stage.js';
+import type { LegacyReviewPacket } from './review.js';
 
 const fixtureDirectory = path.resolve(process.cwd(), 'scripts/legacy/fixtures');
 const batchId = 'synthetic-import-integration';
@@ -217,11 +223,144 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
       timestampsBeforeRerun.routes,
     );
 
+    const reviewedAt = new Date();
+    const reviewSha256 = 'f'.repeat(64);
+    const readySource = extraction.manifest.listings[0];
+    const review: LegacyReviewPacket = {
+      schemaVersion: 1,
+      batchId,
+      manifestSha256: extraction.manifestSha256,
+      reviewedAt: reviewedAt.toISOString(),
+      records: [
+        {
+          legacyRecordId: readySource.legacyRecordId,
+          disposition: 'READY_FOR_QA',
+          reason: 'Two current sources support this corrected synthetic QA-stage record.',
+          evidence: [
+            {
+              url: 'https://business.example/current',
+              checkedAt: reviewedAt.toISOString(),
+              sourceType: 'official',
+              supports: ['identity', 'status', 'address', 'phone', 'services'],
+            },
+            {
+              url: 'https://directory.example/current',
+              checkedAt: reviewedAt.toISOString(),
+              sourceType: 'directory',
+              supports: ['identity', 'language'],
+            },
+          ],
+          proposed: {
+            title: 'رستوران نمونه بازبینی‌شده',
+            titleEn: 'Reviewed Example Restaurant',
+            description: 'این توضیح بازبینی‌شده اطلاعات روشن و دقیق درباره خدمات رستوران نمونه را برای کاربران فارسی‌زبان ارائه می‌کند. متن آزمایشی نوع خدمات، موقعیت فعالیت، راه تماس و ارتباط با مشتری را بدون ادعای تأییدنشده توضیح می‌دهد. اطلاعات از دو منبع مستقل تازه گردآوری شده و فقط برای مرحله کنترل کیفیت در رکورد غیرفعال ذخیره می‌شود. این صفحه تا زمان بررسی نهایی، تأیید مالک و تصمیم جداگانه انتشار در دسترس عموم یا موتورهای جست‌وجو قرار نمی‌گیرد.',
+            phone: '+14165550101',
+            website: null,
+            address: '101 Review Street, Toronto, ON A1A 1A1',
+            cityNameEn: readySource.city.nameEn,
+            cityNameFa: readySource.city.nameFa,
+            countryCode: readySource.country.code,
+            categorySlug: readySource.primaryCategory.modernCategorySlug,
+            approvedImageSha256: readySource.images.map(({ sha256 }) => sha256),
+            contentVerifiedAt: reviewedAt.toISOString(),
+          },
+        },
+        {
+          legacyRecordId: extraction.manifest.listings[1].legacyRecordId,
+          disposition: 'HOLD',
+          reason: 'The synthetic secondary record intentionally lacks enough evidence for QA staging.',
+          evidence: [{
+            url: 'https://archive.example/secondary',
+            checkedAt: reviewedAt.toISOString(),
+            sourceType: 'archive',
+            supports: ['identity'],
+          }],
+        },
+      ],
+    };
+    const stageOptions = {
+      prisma,
+      manifest: extraction.manifest,
+      manifestSha256: extraction.manifestSha256,
+      review,
+      reviewSha256,
+      expectedRecordCount: 2,
+      now: reviewedAt,
+      strictExpectedCounts: false,
+    };
+    const stagePlan = await buildReviewStagePlan(stageOptions);
+    assert.equal(stagePlan.safeToApply, true);
+    assert.deepEqual(summarizeReviewStagePlan(stagePlan, 'dry-run', false).candidates, {
+      total: 1,
+      update: 1,
+      unchanged: 0,
+      protected: 0,
+    });
+    assert.equal(stagePlan.safety.listingsUnverified, 2);
+    assert.equal(stagePlan.safety.listingsPendingReview, 0);
+    assert.equal(stagePlan.safety.routesPending, 4);
+
+    const stageApply = await applyReviewStage({ ...stageOptions, mode: 'apply' });
+    assert.equal(stageApply.updatesApplied, 1);
+    assert.equal(stageApply.after.candidates.unchanged, 1);
+    assert.equal(stageApply.after.safety.listingsUnverified, 1);
+    assert.equal(stageApply.after.safety.listingsPendingReview, 1);
+    assert.equal(stageApply.after.safety.routesPending, 4);
+    const staged = await prisma.listing.findUniqueOrThrow({
+      where: {
+        legacySource_legacyRecordId: {
+          legacySource: readySource.legacySource,
+          legacyRecordId: readySource.legacyRecordId,
+        },
+      },
+    });
+    assert.equal(staged.title, review.records[0].proposed!.title);
+    assert.equal(staged.address, review.records[0].proposed!.address);
+    assert.equal(staged.isActive, false);
+    assert.equal(staged.isClaimed, false);
+    assert.equal(staged.phoneVerified, false);
+    assert.equal(staged.userId, null);
+    assert.equal(staged.verificationStatus, 'PENDING');
+    assert.equal(staged.verificationMethod, `legacy-review:${reviewSha256}`);
+    assert.equal(staged.lastVerifiedAt, null);
+    assert.equal(canReadListing(staged), false);
+    assert.deepEqual(staged.photos, imported[0].photos);
+
+    const stagedUpdatedAt = staged.updatedAt.toISOString();
+    const stageResume = await applyReviewStage({ ...stageOptions, mode: 'resume' });
+    assert.equal(stageResume.updatesApplied, 0);
+    assert.equal(stageResume.before.candidates.unchanged, 1);
+    assert.equal(
+      (await prisma.listing.findUniqueOrThrow({ where: { id: staged.id } })).updatedAt.toISOString(),
+      stagedUpdatedAt,
+    );
+
+    const countryRoute = routes.find(({ kind }) => kind === 'country')!;
+    await prisma.legacyRoute.update({
+      where: { id: countryRoute.id },
+      data: { targetPath: '/browse/not-the-reviewed-country' },
+    });
+    const malformedRoutePlan = await buildReviewStagePlan(stageOptions);
+    assert.equal(malformedRoutePlan.safeToApply, false);
+    assert.equal(malformedRoutePlan.safety.routesUnsafe, 1);
+    await prisma.legacyRoute.update({
+      where: { id: countryRoute.id },
+      data: { targetPath: countryRoute.targetPath },
+    });
+
     await prisma.listing.update({ where: { id: imported[0].id }, data: { isActive: true } });
     await prisma.legacyRoute.update({
       where: { id: routes[0].id },
       data: { disposition: 'REDIRECT' },
     });
+    const blockedStagePlan = await buildReviewStagePlan(stageOptions);
+    assert.equal(blockedStagePlan.safeToApply, false);
+    assert.equal(blockedStagePlan.candidates[0].action, 'protected');
+    assert.equal(blockedStagePlan.safety.routesUnsafe > 0, true);
+    await assert.rejects(
+      applyReviewStage({ ...stageOptions, mode: 'resume' }),
+      /protected or unsafe production state/,
+    );
     const protectedPlan = await buildImportPlan({
       prisma,
       manifest: extraction.manifest,

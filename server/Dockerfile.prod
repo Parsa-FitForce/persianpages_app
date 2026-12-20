@@ -34,6 +34,9 @@ RUN npx esbuild scripts/enrich.ts --bundle --platform=node --outfile=scripts/enr
 # Compile the operator-only staged legacy importer for one-off ECS tasks
 RUN npx esbuild scripts/legacy/import.ts --bundle --platform=node --outfile=scripts/legacy/import.js --external:@prisma/client --external:@aws-sdk/client-s3
 
+# Compile the operator-only inactive review stager for one-off ECS tasks
+RUN npx esbuild scripts/legacy/review-stage.ts --bundle --platform=node --outfile=scripts/legacy/review-stage.js --external:@prisma/client --external:@aws-sdk/client-s3
+
 # Stage 2: Production
 FROM node:20-alpine AS production
 
@@ -62,6 +65,7 @@ COPY --from=builder /app/scripts/enrich.js ./scripts/enrich.js
 RUN mkdir -p scripts/legacy
 COPY --from=builder /app/scripts/legacy/report.mjs ./scripts/legacy/report.mjs
 COPY --from=builder /app/scripts/legacy/import.js ./scripts/legacy/import.js
+COPY --from=builder /app/scripts/legacy/review-stage.js ./scripts/legacy/review-stage.js
 
 # Copy production entrypoint script
 COPY docker-entrypoint.prod.sh ./docker-entrypoint.sh

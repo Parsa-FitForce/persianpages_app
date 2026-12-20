@@ -460,7 +460,7 @@ Acceptance criteria:
 
 ### Milestone 9: Review and activate records in waves
 
-Implementation note (December 19, 2026): pilot review is in progress with no production writes. A private, ignored 10-record packet is bound to the canonical source-manifest hash, and a read-only validator requires recent evidence, normalized corrected content, explicit inherited-image approval, non-Iran country continuity, and aggregate-only output. `READY_FOR_QA` remains an inactive/noindex review state; it does not activate a listing or legacy route.
+Implementation note (December 20, 2026): pilot review and inactive-stage tooling are in progress with no review-stage production write yet. A private, ignored 10-record packet is bound to the canonical source-manifest hash; three records are `READY_FOR_QA`, six remain `HOLD`, and one is a duplicate. The validator now requires recent independent evidence, normalized corrected content, a unique Farsi description meeting the 300-character listing quality floor, explicit inherited-image approval, non-Iran country continuity, and aggregate-only output. The atomic review stager was rehearsed end to end against the actual 51-record manifest: three updates applied, a second resume made zero changes, all 51 listings remained inactive/unclaimed/unverified for publication, and all 59 routes remained `PENDING`. `READY_FOR_QA` does not activate a listing or legacy route.
 
 Record dispositions:
 

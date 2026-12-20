@@ -7,6 +7,7 @@ import {
   type ModernCategorySlug,
 } from './types.js';
 import { validateManifest } from './validate.js';
+import { MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH } from '../../src/utils/seo.js';
 
 export const REVIEW_DISPOSITIONS = [
   'READY_FOR_QA',
@@ -185,7 +186,11 @@ function validateProposedContent(
   const title = requiredString(raw.title, `${label}.title`, 120);
   const titleEn = requiredString(raw.titleEn, `${label}.titleEn`, 120);
   const description = requiredString(raw.description, `${label}.description`, 1_200);
-  if (description.length < 80) throw new Error(`${label}.description must contain at least 80 characters`);
+  if (description.length < MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH) {
+    throw new Error(
+      `${label}.description must contain at least ${MIN_INDEXABLE_LISTING_DESCRIPTION_LENGTH} characters`,
+    );
+  }
   const address = requiredString(raw.address, `${label}.address`, 300);
   const cityNameEn = requiredString(raw.cityNameEn, `${label}.cityNameEn`, 100);
   const cityNameFa = requiredString(raw.cityNameFa, `${label}.cityNameFa`, 100);

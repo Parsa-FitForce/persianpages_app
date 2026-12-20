@@ -103,7 +103,7 @@ function validPacket(): LegacyReviewPacket {
         proposed: {
           title: 'کسب‌وکار نمونه',
           titleEn: 'Example Business',
-          description: 'این متن آزمایشی توضیحی روشن و دقیق درباره خدمات کسب‌وکار نمونه برای کاربران فارسی‌زبان ارائه می‌کند.',
+          description: 'این متن آزمایشی توضیحی روشن و دقیق درباره خدمات کسب‌وکار نمونه برای کاربران فارسی‌زبان ارائه می‌کند. اطلاعات این صفحه شامل نوع خدمات، محل فعالیت، شیوه تماس و زبان‌های قابل ارائه است تا کاربر پیش از برقراری ارتباط دید روشن‌تری داشته باشد. جزئیات از منابع عمومی تازه بررسی شده‌اند و متن از ادعاهای تبلیغاتی یا اطلاعات تأییدنشده پرهیز می‌کند. هدف این توضیح، معرفی منحصربه‌فرد و کاربردی کسب‌وکار برای جست‌وجوی محلی است.',
           phone: '+14165550100',
           website: 'https://business.example/',
           address: '100 Example Street, Toronto, ON A1A 1A1',
@@ -169,6 +169,13 @@ test('review packet rejects weak ready decisions and unreviewed images', () => {
     expectedRecordCount: 2,
     now,
   }), /phone must be a non-empty string/);
+
+  const thinDescription = validPacket();
+  thinDescription.records[0].proposed!.description = 'این توضیح فارسی معتبر است، اما برای یک صفحه مستقل و مفید اطلاعات کافی ندارد.';
+  assert.throws(() => validateReviewPacket(thinDescription, manifest, manifestSha256, {
+    expectedRecordCount: 2,
+    now,
+  }), /at least 300 characters/);
 });
 
 test('review packet rejects stale reviews even when their evidence was once current', () => {
