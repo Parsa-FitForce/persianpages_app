@@ -129,3 +129,34 @@ Use the same private S3 packet and exact hashes as the reviewed activation. Run 
 - `LEGACY_PREVIEW_PUBLISH_PRODUCTION_ENABLED=I_UNDERSTAND_PRODUCTION` in production.
 
 After apply, run `--resume`; it must report zero listing and route changes. Confirm the aggregate report, verify representative preview pages return 200 with `noindex`, verify the reviewed pages remain indexable, and confirm sitemap membership did not increase.
+
+## Promote a reviewed active preview
+
+`legacy:review-promote` is the ongoing-review path after the batch has been published as noindex previews. It atomically replaces only `READY_FOR_QA` preview content with the exact reviewed copy, marks those records externally `VERIFIED`, and makes them eligible for the standalone listing sitemap. A reviewed `DUPLICATE` is made inactive and `RETIRED`; every manifest-owned legacy listing or alias route for that duplicate is retargeted to the direct canonical record in the same packet.
+
+The command checks the complete imported batch, not just the packet. Every listing must remain imported, unclaimed, ownerless, and phone-unverified. Non-reviewed records may only be an untouched `UNVERIFIED` preview, a previously reviewed active record with an exact `legacy-review:<sha256>` method, or an already retired managed record. Every route key and count must still match the manifest. It rejects changed ownership, unknown verification states, missing categories, stale evidence, inactive duplicate targets, active canonical-identity conflicts, non-indexable promoted content, unexpected sitemap eligibility, changed routes, and packets that try to infer closure with `RETIRE`.
+
+Validate the packet without database access, then run a disposable-database integration test:
+
+```bash
+cd server
+npm run legacy:review -- \
+  --manifest ../.private/legacy/<batch>/run-a/manifest.json \
+  --review ../.private/legacy/<batch>/<wave>-review.json \
+  --pilot-size <packet-record-count>
+
+DATABASE_URL='<allowlisted disposable database>' \
+LEGACY_IMPORT_INTEGRATION_TEST_DATABASE=1 \
+node --import tsx --test scripts/legacy/importer.integration.test.ts
+```
+
+Run the deployed one-off task with `--dry-run`, the private S3 source, exact batch, and exact record count. Review the aggregate before/after totals and require zero protected listings, zero protected routes, zero duplicate conflicts, every ready record SEO-eligible and canonical, every duplicate target active, and zero unexpected newly SEO-eligible records.
+
+Production apply and resume require all four independent confirmations:
+
+- exact `--confirm-manifest-sha` from the canonical manifest;
+- exact `--confirm-review-sha` from the immutable private packet;
+- `LEGACY_REVIEW_PROMOTE_WRITE_ENABLED=I_UNDERSTAND`;
+- `LEGACY_REVIEW_PROMOTE_PRODUCTION_ENABLED=I_UNDERSTAND_PRODUCTION`.
+
+After apply, immediately rerun `--resume` with the same deployed image, source prefix, hashes, and gates. It must report zero promoted listings, zero retired duplicates, zero retargeted routes, and every listing and route unchanged. Run `--report`, delete the temporary private S3 prefix, invalidate listing and sitemap paths, and verify each promoted page as both a browser and Googlebot. Each page must return 200, use its exact self-canonical, omit `noindex`, emit LocalBusiness structured data, and appear once in the listing sitemap. The retired duplicate must be absent from APIs and sitemaps, while its legacy listing/alias URLs must issue one 301 to the surviving canonical page.

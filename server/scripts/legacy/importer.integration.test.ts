@@ -30,6 +30,11 @@ import {
   buildPreviewPublishPlan,
   summarizePreviewPublishPlan,
 } from './preview-publish.js';
+import {
+  applyReviewPromotion,
+  buildReviewPromotionPlan,
+  summarizeReviewPromotionPlan,
+} from './review-promote.js';
 import type { LegacyReviewPacket } from './review.js';
 
 const fixtureDirectory = path.resolve(process.cwd(), 'scripts/legacy/fixtures');
@@ -501,6 +506,263 @@ test('diaspora importer is staged, idempotent, protected, and reversible', {
     const previewResume = await applyPreviewPublish({ ...stageOptions, mode: 'resume' });
     assert.equal(previewResume.listingsPublished, 0);
     assert.equal(previewResume.routesRedirected, 0);
+
+    const previewSecond = previewListings.find(({ verificationStatus }) => (
+      verificationStatus === 'UNVERIFIED'
+    ))!;
+    const previewSecondSource = extraction.manifest.listings.find(({ legacyRecordId }) => (
+      legacyRecordId === previewSecond.legacyRecordId
+    ))!;
+    const previewSecondRoutes = await prisma.legacyRoute.findMany({
+      where: { importBatchId: batchId, targetListingId: previewSecond.id },
+      orderBy: { key: 'asc' },
+    });
+    const promotionReviewedAt = reviewedAt;
+    const promotionReviewSha256 = 'e'.repeat(64);
+    const promotionReview: LegacyReviewPacket = {
+      schemaVersion: 1,
+      batchId,
+      manifestSha256: extraction.manifestSha256,
+      reviewedAt: promotionReviewedAt.toISOString(),
+      records: [
+        {
+          legacyRecordId: readySource.legacyRecordId,
+          disposition: 'HOLD',
+          reason: 'The already reviewed synthetic canonical record is included without another mutation.',
+          evidence: [{
+            url: 'https://archive.example/existing-canonical',
+            checkedAt: promotionReviewedAt.toISOString(),
+            sourceType: 'archive',
+            supports: ['identity'],
+          }],
+        },
+        {
+          legacyRecordId: previewSecondSource.legacyRecordId,
+          disposition: 'READY_FOR_QA',
+          reason: 'Two current sources support direct promotion of this active synthetic preview.',
+          evidence: [
+            {
+              url: 'https://second.example/current',
+              checkedAt: promotionReviewedAt.toISOString(),
+              sourceType: 'official',
+              supports: ['identity', 'status', 'address', 'phone', 'services', 'website'],
+            },
+            {
+              url: 'https://directory.example/second-current',
+              checkedAt: promotionReviewedAt.toISOString(),
+              sourceType: 'directory',
+              supports: ['identity', 'language'],
+            },
+          ],
+          proposed: {
+            title: 'کافه نمونه دوم بازبینی‌شده',
+            titleEn: 'Second Reviewed Example Cafe',
+            description: 'این صفحه آزمایشی اطلاعات دقیق و تازه کافه نمونه دوم را برای کاربران فارسی‌زبان ارائه می‌کند. توضیحات شامل نوع خدمات، نشانی فعلی، شماره تماس و شیوه ارتباط با مجموعه است و از ادعاهای نامشخص یا تبلیغاتی پرهیز می‌کند. دو منبع مستقل هویت، فعالیت، خدمات و ارتباط این کسب‌وکار با جامعه فارسی‌زبان را تأیید کرده‌اند. این متن برای آزمون مسیر ارتقای مستقیم یک پیش‌نمایش فعال تهیه شده است تا فقط رکورد بررسی‌شده به وضعیت قابل نمایه‌سازی برسد و سایر رکوردهای دسته بدون تغییر باقی بمانند.',
+            phone: '+14165550103',
+            website: 'https://second.example/',
+            address: '103 Promotion Street, Toronto, ON A1A 1A3',
+            cityNameEn: previewSecondSource.city.nameEn,
+            cityNameFa: previewSecondSource.city.nameFa,
+            countryCode: previewSecondSource.country.code,
+            categorySlug: previewSecondSource.primaryCategory.modernCategorySlug,
+            approvedImageSha256: previewSecondSource.images.map(({ sha256 }) => sha256),
+            contentVerifiedAt: promotionReviewedAt.toISOString(),
+          },
+        },
+      ],
+    };
+    const promotionOptions = {
+      prisma,
+      manifest: extraction.manifest,
+      manifestSha256: extraction.manifestSha256,
+      review: promotionReview,
+      reviewSha256: promotionReviewSha256,
+      expectedRecordCount: 2,
+      now: promotionReviewedAt,
+      strictExpectedCounts: false,
+    };
+    const promotionPlan = await buildReviewPromotionPlan(promotionOptions);
+    assert.equal(
+      promotionPlan.safeToApply,
+      true,
+      JSON.stringify(summarizeReviewPromotionPlan(promotionPlan, 'dry-run', false)),
+    );
+    assert.deepEqual(
+      summarizeReviewPromotionPlan(promotionPlan, 'dry-run', false).listings,
+      {
+        total: 2,
+        promote: 1,
+        'retire-duplicate': 0,
+        unchanged: 1,
+        protected: 0,
+      },
+    );
+    assert.equal(promotionPlan.safety.readySeoEligible, 1);
+    assert.equal(promotionPlan.safety.unexpectedNewSeoEligible, 0);
+
+    await prisma.listing.create({
+      data: {
+        id: activationDuplicateId,
+        slug: `${activationDuplicateId}-promotion`,
+        title: 'Synthetic external promotion duplicate',
+        description: 'Synthetic active identity used only to prove promotion conflict handling.',
+        address: promotionReview.records[1].proposed!.address,
+        city: promotionReview.records[1].proposed!.cityNameFa,
+        country: previewSecond.country,
+        photos: [],
+        source: 'test',
+        isActive: true,
+        isClaimed: false,
+        categoryId: previewSecond.categoryId,
+      },
+    });
+    const conflictedPromotionPlan = await buildReviewPromotionPlan(promotionOptions);
+    assert.equal(conflictedPromotionPlan.safeToApply, false);
+    assert.equal(conflictedPromotionPlan.safety.duplicateConflicts, 1);
+    assert.equal(
+      conflictedPromotionPlan.listings.find(({ listingId }) => (
+        listingId === previewSecond.id
+      ))?.action,
+      'protected',
+    );
+    await prisma.listing.delete({ where: { id: activationDuplicateId } });
+
+    const promotionApply = await applyReviewPromotion({ ...promotionOptions, mode: 'apply' });
+    assert.equal(promotionApply.listingsPromoted, 1);
+    assert.equal(promotionApply.duplicatesRetired, 0);
+    assert.equal(promotionApply.routesRetargeted, 0);
+    const promotedSecond = await prisma.listing.findUniqueOrThrow({
+      where: { id: previewSecond.id },
+    });
+    assert.equal(promotedSecond.isActive, true);
+    assert.equal(promotedSecond.verificationStatus, 'VERIFIED');
+    assert.equal(promotedSecond.verificationMethod, `legacy-review:${promotionReviewSha256}`);
+    assert.equal(isSeoEligibleListing(promotedSecond), true);
+    const promotionResume = await applyReviewPromotion({ ...promotionOptions, mode: 'resume' });
+    assert.equal(promotionResume.listingsPromoted, 0);
+    assert.equal(promotionResume.duplicatesRetired, 0);
+    assert.equal(promotionResume.routesRetargeted, 0);
+
+    await prisma.listing.update({
+      where: { id: previewSecond.id },
+      data: {
+        title: previewSecond.title,
+        titleEn: previewSecond.titleEn,
+        description: previewSecond.description,
+        phone: previewSecond.phone,
+        address: previewSecond.address,
+        city: previewSecond.city,
+        country: previewSecond.country,
+        latitude: previewSecond.latitude,
+        longitude: previewSecond.longitude,
+        placeId: previewSecond.placeId,
+        website: previewSecond.website,
+        photos: previewSecond.photos,
+        isActive: true,
+        verificationStatus: 'UNVERIFIED',
+        verificationMethod: null,
+        lastVerifiedAt: null,
+        contentUpdatedAt: previewSecond.contentUpdatedAt,
+        categoryId: previewSecond.categoryId,
+      },
+    });
+
+    const duplicateReviewedAt = reviewedAt;
+    const duplicateReviewSha256 = 'd'.repeat(64);
+    const duplicateReview: LegacyReviewPacket = {
+      schemaVersion: 1,
+      batchId,
+      manifestSha256: extraction.manifestSha256,
+      reviewedAt: duplicateReviewedAt.toISOString(),
+      records: [
+        {
+          legacyRecordId: readySource.legacyRecordId,
+          disposition: 'HOLD',
+          reason: 'The active synthetic canonical record remains unchanged as the duplicate target.',
+          evidence: [{
+            url: 'https://archive.example/duplicate-canonical',
+            checkedAt: duplicateReviewedAt.toISOString(),
+            sourceType: 'archive',
+            supports: ['identity'],
+          }],
+        },
+        {
+          legacyRecordId: previewSecondSource.legacyRecordId,
+          disposition: 'DUPLICATE',
+          duplicateOfLegacyRecordId: readySource.legacyRecordId,
+          reason: 'The second synthetic record represents the same identity as the canonical record.',
+          evidence: [{
+            url: 'https://directory.example/duplicate-pair',
+            checkedAt: duplicateReviewedAt.toISOString(),
+            sourceType: 'directory',
+            supports: ['identity', 'duplicate'],
+          }],
+        },
+      ],
+    };
+    const duplicateOptions = {
+      ...promotionOptions,
+      review: duplicateReview,
+      reviewSha256: duplicateReviewSha256,
+      now: duplicateReviewedAt,
+    };
+    const duplicatePlan = await buildReviewPromotionPlan(duplicateOptions);
+    assert.equal(duplicatePlan.safeToApply, true);
+    assert.equal(duplicatePlan.listings.filter(({ action }) => action === 'retire-duplicate').length, 1);
+    assert.equal(duplicatePlan.routes.filter(({ action }) => action === 'retarget').length, previewSecondRoutes.length);
+    const duplicateApply = await applyReviewPromotion({ ...duplicateOptions, mode: 'apply' });
+    assert.equal(duplicateApply.listingsPromoted, 0);
+    assert.equal(duplicateApply.duplicatesRetired, 1);
+    assert.equal(duplicateApply.routesRetargeted, previewSecondRoutes.length);
+    const retiredSecond = await prisma.listing.findUniqueOrThrow({
+      where: { id: previewSecond.id },
+    });
+    assert.equal(retiredSecond.isActive, false);
+    assert.equal(retiredSecond.verificationStatus, 'RETIRED');
+    assert.equal(retiredSecond.verificationMethod, `legacy-review:${duplicateReviewSha256}`);
+    const retargetedRoutes = await prisma.legacyRoute.findMany({
+      where: { id: { in: previewSecondRoutes.map(({ id }) => id) } },
+    });
+    assert.equal(retargetedRoutes.every(({ targetListingId, disposition }) => (
+      targetListingId === activated.id && disposition === 'REDIRECT'
+    )), true);
+    const duplicateResume = await applyReviewPromotion({ ...duplicateOptions, mode: 'resume' });
+    assert.equal(duplicateResume.duplicatesRetired, 0);
+    assert.equal(duplicateResume.routesRetargeted, 0);
+
+    await prisma.listing.update({
+      where: { id: previewSecond.id },
+      data: {
+        title: previewSecond.title,
+        titleEn: previewSecond.titleEn,
+        description: previewSecond.description,
+        phone: previewSecond.phone,
+        address: previewSecond.address,
+        city: previewSecond.city,
+        country: previewSecond.country,
+        latitude: previewSecond.latitude,
+        longitude: previewSecond.longitude,
+        placeId: previewSecond.placeId,
+        website: previewSecond.website,
+        photos: previewSecond.photos,
+        isActive: true,
+        verificationStatus: 'UNVERIFIED',
+        verificationMethod: null,
+        lastVerifiedAt: null,
+        contentUpdatedAt: previewSecond.contentUpdatedAt,
+        categoryId: previewSecond.categoryId,
+      },
+    });
+    for (const route of previewSecondRoutes) {
+      await prisma.legacyRoute.update({
+        where: { id: route.id },
+        data: {
+          targetListingId: route.targetListingId,
+          targetPath: route.targetPath,
+          disposition: route.disposition,
+        },
+      });
+    }
 
     const countryRoute = routes.find(({ kind }) => kind === 'country')!;
     await prisma.legacyRoute.update({
