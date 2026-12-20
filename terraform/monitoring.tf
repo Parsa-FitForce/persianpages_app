@@ -1,5 +1,12 @@
+resource "aws_sns_topic" "monitoring_alerts" {
+  count = var.alarm_sns_topic_arn == "" ? 1 : 0
+
+  name = "${local.name_prefix}-alerts"
+}
+
 locals {
-  monitoring_alarm_actions = var.alarm_sns_topic_arn == "" ? [] : [var.alarm_sns_topic_arn]
+  monitoring_alarm_topic_arn = var.alarm_sns_topic_arn != "" ? var.alarm_sns_topic_arn : aws_sns_topic.monitoring_alerts[0].arn
+  monitoring_alarm_actions   = [local.monitoring_alarm_topic_arn]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "readiness_failures" {
@@ -153,4 +160,9 @@ output "monitoring_alarm_names" {
     aws_cloudwatch_metric_alarm.api_target_5xx.alarm_name,
     aws_cloudwatch_metric_alarm.cloudfront_5xx_rate.alarm_name,
   ]
+}
+
+output "monitoring_alarm_topic_arn" {
+  description = "SNS topic receiving PersianPages production alarm and recovery notifications."
+  value       = local.monitoring_alarm_topic_arn
 }

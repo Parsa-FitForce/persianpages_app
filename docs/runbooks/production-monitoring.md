@@ -28,7 +28,7 @@ The deployment workflow runs it only after ECS is stable and the CloudFront inva
 - raw S3, Prisma, database, and upstream-error signatures;
 - internal, search, login, and legacy URLs leaking into the sitemap.
 
-The representative listing is intentionally expected to be `noindex` until a reviewed recovery wave supplies a verified listing. When that changes, update `SMOKE_LISTING_PATH`, `SMOKE_LISTING_TITLE`, and `SMOKE_LISTING_ROBOTS` together.
+The representative detail check intentionally remains an unverified `noindex` preview so the canary protects that policy. The sitemap-wide portion separately crawls every indexable page, including all verified listings, and rejects any status, canonical, robots, duplicate-body, or internal-link failure.
 
 ## CloudWatch alarms
 
@@ -41,7 +41,7 @@ Terraform manages alarms for:
 - API target 5xx responses;
 - elevated CloudFront 5xx rate.
 
-Set `alarm_sns_topic_arn` to an operator-owned SNS topic before relying on alarm delivery. An empty value still creates visible CloudWatch alarms but sends no SNS notification. Do not reuse marketing or customer-email topics. Confirm the destination subscription and test one controlled notification before marking alert delivery complete.
+By default Terraform creates the dedicated `${app_name}-${environment}-alerts` SNS topic and attaches it to both alarm and recovery actions for all six alarms. Set `alarm_sns_topic_arn` only when an independently managed operator topic should replace that default. Do not reuse marketing or customer-email topics. Alarm delivery is not complete until at least one operator-owned endpoint is subscribed, the subscription is confirmed, and one controlled notification is tested.
 
 ## Failure behavior
 

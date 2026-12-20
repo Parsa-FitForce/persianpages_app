@@ -7,6 +7,7 @@ Related documents:
 
 - [Historical recovery strategy](seo-recovery-strategy.md)
 - [Recovery implementation plan](seo-recovery-implementation-plan.md)
+- [Search Console rollout log](search-console-rollout-log.md)
 
 ## Outcome
 
@@ -23,6 +24,17 @@ Live production baseline before this plan's first release:
 - 50 recovered diaspora listings publicly readable: 3 reviewed/indexable and 47 unverified/noindex previews.
 - All 31 sitemap URLs return 200, a self-canonical, indexable rendered HTML, unique content, and at least one internal link from another sitemap page.
 - The last recorded Search Console state still showed visibility concentrated on the homepage. A fresh connected Search Console snapshot is required before judging this release.
+
+## Current release state
+
+Production after the December 20 Wave 1 expansion:
+
+- 37 canonical URLs in the root sitemap: one homepage, 27 substantial browse hubs, and nine reviewed standalone listings.
+- 51 recovered diaspora records: 48 active and three inactive.
+- Nine records are reviewed/indexable, 40 remain unverified, and two are retired. Of the unverified records, 39 are readable noindex previews and one remains inactive.
+- 59 historical routes resolve as 50 exact redirects, seven controlled pending 404s, and two gone responses.
+- The six newly reviewed pages return 200 with identical browser/Googlebot HTML, self-canonicals, indexable robots policy, visible current content, and business structured data.
+- The complete 37-URL sitemap crawl has no failed pages, no unexpected noindex directives, no canonical mismatches, no duplicate rendered bodies, and no internal orphans.
 
 ## Decisions carried forward
 
@@ -105,7 +117,7 @@ After the release:
 2. Export the top pages and queries, including zero-click impressions.
 3. Record indexed/not-indexed totals and the leading exclusion reasons.
 4. Submit the existing root sitemap once after the release; do not delete and recreate the property.
-5. Inspect the homepage, all three current reviewed listings, one strong country hub, one city hub, one exact legacy redirect, and one retired 410.
+5. Inspect the homepage, representative listings across the nine-page reviewed cohort, one strong country hub, one city hub, one exact legacy redirect, and one retired 410.
 6. Request indexing only for the small reviewed representative set. Let the sitemap handle the remaining eligible URLs.
 7. Repeat the same snapshot weekly so changes are comparable.
 
