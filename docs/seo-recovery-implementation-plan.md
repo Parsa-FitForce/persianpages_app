@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 through 7 complete; Milestone 8 in validation
+Status: implementation in progress; Milestones 0 through 8 operationally deployed; alarm delivery destination pending; Milestone 9 pilot review in progress
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -420,7 +420,7 @@ Acceptance criteria:
 
 ### Milestone 8: Fix failure semantics and monitoring
 
-Implementation note (December 19, 2026): implementation is in validation. The server now has independent liveness and bounded database readiness semantics; dynamic metadata and sitemap failures fail closed with generic, non-cacheable 503 responses; and synthetic failure tests cover timeout, rejected database probes, private-detail suppression, and partial-sitemap prevention. Deployment verification and a scheduled six-hour canary compare browser and Googlebot identity, validate database-backed content and sitemap semantics, reject identical successful bodies, and wait for CloudFront invalidation. Terraform defines runtime log, ALB target, and CloudFront 5xx alarms. Alarm delivery remains intentionally unbound until an operator-owned SNS destination is confirmed; the unrelated marketing topic is not reused.
+Implementation note (December 19, 2026): operationally deployed and production-validated. The server has independent liveness and bounded database readiness semantics; dynamic metadata and sitemap failures fail closed with generic, non-cacheable 503 responses; and synthetic failure tests cover timeout, rejected database probes, private-detail suppression, and partial-sitemap prevention. Deployment verification and a scheduled six-hour canary compare browser and Googlebot identity, validate database-backed content and sitemap semantics, reject identical successful bodies, and wait for CloudFront invalidation. The deploy canary, an independent local canary, and a manually dispatched scheduled-canary run all passed after the ALB switched to `/api/ready`; ECS stabilized on the expected commit image; all six alarms reported `OK`; and a final Terraform plan reported no changes. Alarm delivery remains intentionally unbound until an operator-owned SNS destination is confirmed; the unrelated marketing topic is not reused.
 
 API tasks:
 
@@ -459,6 +459,8 @@ Acceptance criteria:
 - A successful deploy is not reported until production content checks pass.
 
 ### Milestone 9: Review and activate records in waves
+
+Implementation note (December 19, 2026): pilot review is in progress with no production writes. A private, ignored 10-record packet is bound to the canonical source-manifest hash, and a read-only validator requires recent evidence, normalized corrected content, explicit inherited-image approval, non-Iran country continuity, and aggregate-only output. `READY_FOR_QA` remains an inactive/noindex review state; it does not activate a listing or legacy route.
 
 Record dispositions:
 

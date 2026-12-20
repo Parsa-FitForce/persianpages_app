@@ -19,6 +19,7 @@
     "legacy:extract": "node --import tsx scripts/legacy/extract.ts",
     "legacy:validate": "node --import tsx scripts/legacy/validate.ts",
     "legacy:recovery-report": "node --import tsx scripts/legacy/report.ts",
+    "legacy:review": "node --import tsx scripts/legacy/review.ts",
     "legacy:import": "node --import tsx scripts/legacy/import.ts",
     "legacy:import-preview": "node --import tsx scripts/legacy/import.ts --dry-run",
     "legacy:typecheck": "tsc -p scripts/legacy/tsconfig.json",
