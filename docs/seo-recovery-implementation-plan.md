@@ -1,6 +1,6 @@
 # PersianPages SEO Recovery Implementation Plan
 
-Status: implementation in progress; Milestones 0 through 8 operationally deployed; alarm delivery destination pending; Milestone 9 pilot corrections staged inactive for QA, with activation pending
+Status: implementation in progress; Milestones 0 through 8 operationally deployed; alarm delivery destination pending; Milestone 9 has 50 diaspora listings live, with three reviewed/indexable and 47 unverified/noindex previews
 Recorded: December 15, 2026
 Related strategy: [seo-recovery-strategy.md](seo-recovery-strategy.md)
 
@@ -461,6 +461,8 @@ Acceptance criteria:
 ### Milestone 9: Review and activate records in waves
 
 Implementation note (December 20, 2026): the 10-record pilot review is complete and its three `READY_FOR_QA` corrections were staged in production on deployed commit `689b69a`; six `HOLD` records and one duplicate were not modified. The immutable production image first reported exactly three updates, zero protected candidates, 51 safe inactive listings, and 59 safe pending routes in write-disabled mode. The atomic apply then changed exactly three records, and an immediate resume reported all three unchanged with `updatesApplied: 0`. Independent review-stage and base-import reports agreed on 51 total listings, zero active/claimed/phone-verified/owned, 48 `UNVERIFIED`, three review-stage `PENDING`, zero `VERIFIED`/`RETIRED`, 43 inherited photo references, and all 59 routes `PENDING`. The corrected records use unique 525–566-character Farsi descriptions; four unapproved inherited image references were removed. Browser and Googlebot checks confirmed that all three canonical paths and corresponding legacy paths still return controlled 404/noindex responses with no redirects, and no staged path appears in the sitemap. The full production smoke suite passed, the temporary private S3 prefix was deleted, and the normal ECS API service remained healthy. No listing or legacy route was activated.
+
+Production activation update (December 20, 2026): deployed commit `fb96624` activated the three reviewed records and four exact legacy routes after a write-disabled production dry run, encrypted restore snapshot, atomic apply, and zero-change resume. Deployed commit `cc5266b` then published the remaining safe records as unverified previews: 47 additional listings became readable and 48 additional listing/alias routes became redirects, while the known duplicate remained inactive. Final reconciliation is 51 total records, 50 active, one inactive duplicate, three `VERIFIED`, 48 `UNVERIFIED` (47 active previews plus the inactive duplicate), zero claimed/phone-verified/owned, 52 redirects, and seven pending routes (the duplicate plus six country routes). All 50 active canonical pages returned 200 for browsers and Googlebot with matching canonicals and robots policy; all 52 redirects were one-hop 301s; all seven pending routes returned 404. Only the three reviewed records are sitemap-eligible, so the accelerated publication added zero indexable URLs. The site-wide production smoke suite passed after its legacy-route canary was moved from a newly activated historical ID to a guaranteed missing ID.
 
 Record dispositions:
 

@@ -6,7 +6,7 @@ const API_URL = (process.env.SMOKE_API_URL || 'https://api.persianpages.com').re
 const LISTING_PATH = process.env.SMOKE_LISTING_PATH || '/listing/sohi-law-group';
 const LISTING_TITLE = process.env.SMOKE_LISTING_TITLE || 'گروه حقوقی سوهی';
 const LISTING_ROBOTS = process.env.SMOKE_LISTING_ROBOTS || 'noindex';
-const LEGACY_PATH = process.env.SMOKE_LEGACY_PATH || '/listings.php?listing_id=1022009';
+const LEGACY_PATH = process.env.SMOKE_LEGACY_PATH || '/listings.php?listing_id=2147483647';
 const BROWSER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const GOOGLEBOT_AGENT = 'Googlebot/2.1 (+http://www.google.com/bot.html)';
 const FAILURE_PATTERNS = [
@@ -54,16 +54,21 @@ function hash(value) {
 }
 
 async function fetchWithTimeout(url, userAgent, redirect = 'follow') {
-  return fetch(url, {
-    redirect,
-    signal: AbortSignal.timeout(12_000),
-    headers: {
-      'user-agent': userAgent,
-      'cache-control': 'no-cache',
-      pragma: 'no-cache',
-      accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    },
-  });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const response = await fetch(url, {
+      redirect,
+      signal: AbortSignal.timeout(12_000),
+      headers: {
+        'user-agent': userAgent,
+        'cache-control': 'no-cache',
+        pragma: 'no-cache',
+        accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      },
+    });
+    if (![502, 503, 504].includes(response.status) || attempt === 1) return response;
+    await new Promise((resolve) => setTimeout(resolve, 750));
+  }
+  throw new Error('unreachable retry state');
 }
 
 function assertNoFailureBody(body, label) {
@@ -188,7 +193,7 @@ const pages = [
     bodyIncludes: 'بازگشت به صفحه اصلی',
   },
   {
-    name: 'pending-legacy-route',
+    name: 'missing-legacy-route',
     path: LEGACY_PATH,
     status: 404,
     titleIncludes: 'صفحه یافت نشد',
