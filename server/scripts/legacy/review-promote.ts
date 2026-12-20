@@ -173,13 +173,21 @@ function managedIdentityMatches(
   );
 }
 
-function isUnverifiedPreviewState(listing: Listing): boolean {
+function isUnverifiedPreviewState(listing: Pick<
+  Listing,
+  'verificationStatus' | 'verificationMethod' | 'lastVerifiedAt'
+>): boolean {
   return listing.verificationStatus === 'UNVERIFIED'
     && listing.verificationMethod == null
     && listing.lastVerifiedAt == null;
 }
 
-function isAcceptedNonReviewedState(listing: Listing): boolean {
+export function isAcceptedNonReviewedPromotionState(
+  listing: Pick<
+    Listing,
+    'isActive' | 'verificationStatus' | 'verificationMethod' | 'lastVerifiedAt'
+  >,
+): boolean {
   if (isUnverifiedPreviewState(listing)) return true;
   if (
     listing.isActive
@@ -193,7 +201,12 @@ function isAcceptedNonReviewedState(listing: Listing): boolean {
     && listing.verificationStatus === 'RETIRED'
     && listing.lastVerifiedAt == null
   ) {
-    return Boolean(listing.verificationMethod?.match(/^legacy-review:[a-f0-9]{64}$/));
+    return Boolean(
+      listing.verificationMethod?.match(/^legacy-review:[a-f0-9]{64}$/)
+      || listing.verificationMethod?.match(
+        /^legacy-retirement:[a-z0-9][a-z0-9._-]{2,100}$/,
+      )
+    );
   }
   return false;
 }
@@ -431,7 +444,7 @@ export async function buildReviewPromotionPlan(
       return { ...base, action: 'protected', reason: 'listing has left managed ownership state' };
     }
     if (!record || record.disposition === 'HOLD') {
-      return isAcceptedNonReviewedState(listing)
+      return isAcceptedNonReviewedPromotionState(listing)
         ? { ...base, action: 'unchanged' }
         : { ...base, action: 'protected', reason: 'non-promoted listing left its accepted managed state' };
     }
