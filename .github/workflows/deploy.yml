@@ -99,6 +99,10 @@ jobs:
         working-directory: server
         run: npm run build
 
+      - name: Test API origin policy and reviewed guide links
+        working-directory: server
+        run: npm run test:api
+
       - name: Check SEO policy
         working-directory: server
         run: npm run seo:policy

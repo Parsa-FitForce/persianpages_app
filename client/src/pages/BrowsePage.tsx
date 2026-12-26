@@ -307,6 +307,23 @@ export default function BrowsePage() {
           </div>
         )}
 
+        {!loading && browseContent?.nearby && (
+          <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="browse-nearby-heading">
+            <h2 id="browse-nearby-heading" className="text-lg font-black text-ink">{browseContent.nearby.heading}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{browseContent.nearby.intro}</p>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {browseContent.nearby.listings.map((listing) => (
+                <li key={listing.href}>
+                  <Link to={listing.href} className="block rounded-xl bg-porcelain p-3 text-sm hover:bg-primary-50">
+                    <span className="block font-bold text-ink">{listing.title}</span>
+                    <span className="mt-1 block text-slate-600">{listing.city}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Results Count */}
         <div className="mb-6 flex items-end justify-between gap-4">
           <div><h2 className="text-2xl font-black text-ink">گزینه‌های قابل مقایسه</h2><p className="mt-1 text-sm text-slate-500"><span className="font-bold text-ink">{total.toLocaleString('fa-IR')}</span> کسب‌وکار در این راهنما</p></div>

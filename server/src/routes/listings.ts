@@ -13,6 +13,7 @@ import {
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { buildBrowsePageContent } from '../utils/browseContent.js';
+import { getNearbyBrowseSection } from '../utils/browseDiscovery.js';
 import { canReadListing } from '../utils/listingVisibility.js';
 import { isClaimableListing } from '../utils/listingClaim.js';
 
@@ -149,6 +150,13 @@ router.get('/browse', async (req: Request, res: Response) => {
       categoryName: selectedCategory?.nameFa,
       totalCount: total,
     });
+    const nearby = getNearbyBrowseSection({
+      country,
+      city,
+      categorySlug,
+      cityListingCount: total,
+      countryListings: canonicalCountryListings,
+    });
 
     res.set('Cache-Control', 'public, max-age=300');
     return res.json({
@@ -169,7 +177,7 @@ router.get('/browse', async (req: Request, res: Response) => {
           .sort((a, b) => b[1] - a[1])
           .map(([name, count]) => ({ name, count })),
       },
-      content,
+      content: { ...content, nearby },
     });
   } catch (error) {
     console.error('Get browse listings error:', error);

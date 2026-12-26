@@ -8,6 +8,7 @@ import {
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { buildBrowsePageContent, BrowsePageContent } from '../utils/browseContent.js';
+import { getNearbyBrowseSection, type NearbyBrowseSection } from '../utils/browseDiscovery.js';
 import {
   LEGACY_ROUTE_SOURCE,
   LegacyRouteMetadata,
@@ -541,6 +542,7 @@ function renderBrowseBody(opts: {
   listHeading?: string;
   breadcrumbs?: BreadcrumbItem[];
   navSections?: { heading: string; links: NavLink[] }[];
+  nearby?: NearbyBrowseSection | null;
 }): string {
   const {
     h1,
@@ -551,6 +553,7 @@ function renderBrowseBody(opts: {
     listHeading = 'نتایج این راهنما',
     breadcrumbs = [],
     navSections = [],
+    nearby,
   } = opts;
   const items = listings
     .map((l) => {
@@ -564,7 +567,10 @@ function renderBrowseBody(opts: {
   const listingHtml = items
     ? `<section><h2>${esc(listHeading)}</h2><ul>${items}</ul></section>`
     : '';
-  return `<main>${renderBreadcrumbs(breadcrumbs)}<h1>${esc(h1)}</h1>${englishHeading ? `<p lang="en" dir="ltr">${esc(englishHeading)}</p>` : ''}<p>${esc(content.intro)}</p><p>تعداد کل: ${totalCount}</p>${listingHtml}${navHtml}${guideHtml}</main>`;
+  const nearbyHtml = nearby
+    ? `<section><h2>${esc(nearby.heading)}</h2><p>${esc(nearby.intro)}</p><ul>${nearby.listings.map((item) => `<li><a href="${esc(item.href)}">${esc(item.title)}</a> — ${esc(item.city)}</li>`).join('')}</ul></section>`
+    : '';
+  return `<main>${renderBreadcrumbs(breadcrumbs)}<h1>${esc(h1)}</h1>${englishHeading ? `<p lang="en" dir="ltr">${esc(englishHeading)}</p>` : ''}<p>${esc(content.intro)}</p><p>تعداد کل: ${totalCount}</p>${nearbyHtml}${listingHtml}${navHtml}${guideHtml}</main>`;
 }
 
 const DAY_LABELS_FA: Record<string, string> = {
@@ -1201,6 +1207,12 @@ router.get('/browse/:countryCode/:citySlug', async (req: Request, res: Response)
       listings: indexableListings.slice(0, BROWSE_PAGE_SIZE),
       totalCount: indexableListingCount,
       breadcrumbs,
+      nearby: getNearbyBrowseSection({
+        country: country.name,
+        city: city.nameFa,
+        cityListingCount: indexableListingCount,
+        countryListings: allIndexableListings,
+      }),
       navSections: [
         ...(categoryLinks.length > 0 ? [{ heading: `دسته‌بندی‌ها در ${city.nameFa}`, links: categoryLinks }] : []),
         { heading: `کاوش بیشتر`, links: [

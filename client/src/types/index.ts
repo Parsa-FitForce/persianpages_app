@@ -92,6 +92,11 @@ export interface BrowsePageContent {
   checklist: string[];
   accuracyNote: string;
   metaDescription: string;
+  nearby?: {
+    heading: string;
+    intro: string;
+    listings: { title: string; city: string; href: string }[];
+  } | null;
 }
 
 export interface BrowseListingsResponse extends ListingsResponse {

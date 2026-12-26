@@ -43,6 +43,8 @@ Terraform manages alarms for:
 
 By default Terraform creates the dedicated `${app_name}-${environment}-alerts` SNS topic and attaches it to both alarm and recovery actions for all six alarms. Set `alarm_sns_topic_arn` only when an independently managed operator topic should replace that default. Do not reuse marketing or customer-email topics. Alarm delivery is not complete until at least one operator-owned endpoint is subscribed, the subscription is confirmed, and one controlled notification is tested.
 
+The API target 5xx alarm measures server failures, not denied browser origins. A denied origin should receive a generic, non-cacheable 403 with no CORS permission headers. Do not allow the origin, raise the alarm threshold, or suppress 5xx notifications to resolve this kind of false alarm. Confirm the allowed frontend and health endpoint still work and correlate any unexpected 5xx with the application logs.
+
 ## Failure behavior
 
 - A metadata backend failure must become standalone 503/noindex HTML at the edge, never fallback HTTP 200 content.

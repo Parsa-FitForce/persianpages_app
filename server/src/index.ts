@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import passport from './config/passport.js';
 import path from 'path';
 import authRoutes from './routes/auth.js';
@@ -11,6 +10,7 @@ import verificationRoutes from './routes/verification.js';
 import metaRoutes from './routes/meta.js';
 import scrapeRoutes from './routes/scrape.js';
 import { createHealthRouter } from './routes/health.js';
+import { createCorsMiddleware } from './middleware/cors.js';
 import { PrismaClient } from '@prisma/client';
 
 const app = express();
@@ -21,23 +21,7 @@ const PORT = process.env.PORT || 5000;
 app.set('trust proxy', 1);
 
 // Middleware
-const clientUrl = process.env.CLIENT_URL || 'http://localhost:3000';
-const allowedOrigins = new Set<string>([clientUrl]);
-try {
-  const u = new URL(clientUrl);
-  if (u.hostname.startsWith('www.')) {
-    allowedOrigins.add(`${u.protocol}//${u.hostname.slice(4)}`);
-  } else if (!u.hostname.includes('localhost')) {
-    allowedOrigins.add(`${u.protocol}//www.${u.hostname}`);
-  }
-} catch {}
-app.use(cors({
-  origin: (origin, callback) => {
-    if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-    return callback(new Error(`CORS blocked: ${origin}`));
-  },
-  credentials: true,
-}));
+app.use(createCorsMiddleware(process.env.CLIENT_URL || 'http://localhost:3000'));
 app.use(express.json());
 app.use(passport.initialize());
 app.use('/uploads', express.static(UPLOADS_DIR));

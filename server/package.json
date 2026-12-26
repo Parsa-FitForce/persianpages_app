@@ -7,6 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "start": "node dist/index.js",
+    "test:api": "node --import tsx --test scripts/cors.test.ts scripts/browse-discovery.test.ts",
     "seo:policy": "node --import tsx scripts/check-seo-policy.ts",
     "locations:parity": "node --import tsx scripts/check-location-parity.ts",
     "db:generate": "prisma generate",
