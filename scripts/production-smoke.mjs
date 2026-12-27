@@ -7,6 +7,7 @@ const LISTING_PATH = process.env.SMOKE_LISTING_PATH || '/listing/sohi-law-group'
 const LISTING_TITLE = process.env.SMOKE_LISTING_TITLE || 'گروه حقوقی سوهی';
 const LISTING_ROBOTS = process.env.SMOKE_LISTING_ROBOTS || 'noindex';
 const LEGACY_PATH = process.env.SMOKE_LEGACY_PATH || '/listings.php?listing_id=2147483647';
+const EXPECT_METRO_EDITORIAL = process.env.SMOKE_EXPECT_METRO_EDITORIAL === '1';
 const BROWSER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const GOOGLEBOT_AGENT = 'Googlebot/2.1 (+http://www.google.com/bot.html)';
 const FAILURE_PATTERNS = [
@@ -90,6 +91,9 @@ function inspectHtml(html, spec, label) {
   assert.equal(identity.canonical, spec.canonical, `${label} canonical mismatch`);
   assert(identity.h1?.includes(spec.h1Includes), `${label} H1 mismatch: ${identity.h1}`);
   assert(html.includes(spec.bodyIncludes), `${label} is missing its database-backed body marker`);
+  for (const marker of spec.editorialMarkers || []) {
+    assert(html.includes(marker), `${label} missing editorial marker: ${marker}`);
+  }
 
   if (spec.robots === 'noindex') {
     assert(identity.robots.includes('noindex'), `${label} must be noindex`);
@@ -275,9 +279,54 @@ const pages = [
   },
 ];
 
+const metroEditorialPages = [
+  {
+    path: '/listing/sayan-photo-toronto',
+    titleIncludes: 'عکاسی سایان در تورن‌هیل',
+    h1Includes: 'عکاسی سایان',
+    bodyIncludes: 'پیش از رزرو جلسه عکاسی',
+    editorialMarkers: ['https://sayanphotography.ca/portfolio/', 'href="/browse/ca/toronto"', 'واحد ۲۰۳'],
+  },
+  {
+    path: '/listing/farmers-insurance-los-angeles',
+    titleIncludes: 'نماینده فارسی‌زبان بیمه فارمرز در بربنک',
+    h1Includes: 'ادوارد مددی',
+    bodyIncludes: 'درخواست وقت به زبان فارسی',
+    editorialMarkers: ['https://www.insurance.ca.gov/license-status/', 'href="/browse/us/los-angeles"', '0F89656'],
+  },
+  {
+    path: '/browse/ca/toronto',
+    titleIncludes: 'تورنتو',
+    h1Includes: 'کسب‌وکارهای ایرانی در تورنتو',
+    bodyIncludes: 'از نورث‌یورک تا تورن‌هیل',
+    editorialMarkers: ['https://www.yrt.ca/fares/transfers-and-connections/', 'href="/listing/sayan-photo-toronto"'],
+  },
+  {
+    path: '/browse/us/los-angeles',
+    titleIncludes: 'لس‌آنجلس',
+    h1Includes: 'کسب‌وکارهای ایرانی در لس‌آنجلس',
+    bodyIncludes: 'وست‌وود، دره یا شهرهای اطراف',
+    editorialMarkers: ['https://www.metro.net/riding/trip-planner/', 'href="/listing/farmers-insurance-los-angeles"'],
+  },
+];
+
+async function checkMetroEditorial() {
+  for (const { path, ...spec } of metroEditorialPages) {
+    await checkHtmlPage({ ...spec, path, name: path, status: 200, robots: 'index', canonical: SITE_URL + path });
+  }
+}
+
 try {
   await checkReadiness();
   const sitemapLocations = await checkSitemap();
+  if (EXPECT_METRO_EDITORIAL) {
+    assert.equal(
+      hash([...sitemapLocations].sort().join('\n')),
+      '0a97877f3ee243133f8c13412df2931bd025a0f2b08710f15689656a63a5157a',
+      'Sitemap membership changed from the 37-URL editorial release baseline',
+    );
+    await checkMetroEditorial();
+  }
 
   const successfulBodyHashes = new Map();
   for (const page of pages) {
@@ -295,6 +344,7 @@ try {
     pages: pages.length,
     agents: 2,
     uniqueSuccessfulBodies: successfulBodyHashes.size,
+    ...(EXPECT_METRO_EDITORIAL && { metroEditorialPages: metroEditorialPages.length }),
     sitemapAudit,
   }));
 } catch (error) {

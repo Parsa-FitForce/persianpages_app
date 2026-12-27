@@ -1,9 +1,10 @@
 import { MIN_INDEXABLE_BROWSE_LISTINGS, selectCanonicalListings, type SeoListing } from './seo.js';
+import { getListingEditorial } from './listingEditorial.js';
 
 export type NearbyBrowseSection = {
   heading: string;
   intro: string;
-  listings: { title: string; city: string; href: string }[];
+  listings: { title: string; city: string; href: string; specialty?: string }[];
 };
 
 const MAX_NEARBY_LISTINGS = 6;
@@ -39,9 +40,16 @@ export function getNearbyBrowseSection({
   const listings = selectCanonicalListings(countryListings.filter((listing) => listing.country === country))
     .filter((listing) => nearbyCities.has(cityKey(listing.city)))
     .slice(0, MAX_NEARBY_LISTINGS)
-    .flatMap((listing) => listing.slug
-      ? [{ title: listing.title, city: listing.city, href: `/listing/${encodeURIComponent(listing.slug)}` }]
-      : []);
+    .flatMap((listing) => {
+      if (!listing.slug) return [];
+      const editorial = getListingEditorial(listing, true);
+      return [{
+        title: listing.title,
+        city: listing.city,
+        href: `/listing/${encodeURIComponent(listing.slug)}`,
+        ...(editorial && { specialty: editorial.specialty }),
+      }];
+    });
 
   return listings.length ? {
     heading: 'کسب‌وکارهای بررسی‌شده در شهرهای اطراف',

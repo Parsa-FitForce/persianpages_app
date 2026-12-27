@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { GoogleMap, MarkerF } from '@react-google-maps/api';
 import { listingsApi, verificationApi } from '../services/api';
-import type { Listing } from '../types';
+import type { Listing, ListingDetailResponse } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import OtpVerifyModal from '../components/OtpVerifyModal';
 import { useGoogleMaps } from '../hooks/useGoogleMaps';
@@ -92,7 +92,7 @@ export default function ListingDetail() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const { isLoaded } = useGoogleMaps();
-  const [listing, setListing] = useState<Listing | null>(null);
+  const [listing, setListing] = useState<(Listing & Pick<ListingDetailResponse, 'editorial'>) | null>(null);
   const [relatedListings, setRelatedListings] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -199,11 +199,13 @@ export default function ListingDetail() {
     : listingCountry
       ? `/browse/${listingCountry.code}/category/${listing.category.slug}`
       : `/search?category=${listing.category.slug}`;
-  const listingTitle = `${listing.title} | PersianPages`;
-  const listingDescription = listing.description.slice(0, 160);
   const historicalUnverified = listing.source === 'legacy' && listing.currentlyVerified !== true;
   // The server is authoritative. Missing policy data must fail closed.
   const isSeoIndexable = listing.seoIndexable === true;
+  const editorial = isSeoIndexable ? listing.editorial : undefined;
+  const specialty = editorial?.specialty ?? listing.legacyCategoryLabel;
+  const listingTitle = editorial?.pageTitle ?? `${listing.title} | PersianPages`;
+  const listingDescription = editorial?.summary ?? listing.description.slice(0, 160);
   const canonicalPath = listing.canonicalPath || `/listing/${listing.slug || id}`;
   const listingUpdatedAt = listing.contentUpdatedAt || listing.updatedAt;
   const displayedListingPath = `/listing/${listing.slug || listing.id}`;
@@ -232,7 +234,9 @@ export default function ListingDetail() {
         )}
         {isSeoIndexable && (
           <script type="application/ld+json">
-            {JSON.stringify(getLocalBusinessSchema(listing))}
+            {JSON.stringify(getLocalBusinessSchema(editorial
+              ? { ...listing, description: editorial.summary, legacyCategoryLabel: editorial.specialty }
+              : listing))}
           </script>
         )}
         <script type="application/ld+json">
@@ -255,9 +259,9 @@ export default function ListingDetail() {
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Link to={categoryUrl} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-sm font-bold text-primary-800"><CategoryIcon slug={listing.category.slug} size="chip" />{listing.category.nameFa}</Link>
-            {listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa && (
+            {specialty && specialty !== listing.category.nameFa && (
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">
-                {listing.legacyCategoryLabel}
+                {specialty}
               </span>
             )}
             {isUnclaimed && (
@@ -340,8 +344,32 @@ export default function ListingDetail() {
         <div>
           <section className="card mb-6 p-6 md:p-8">
             <h2 className="mb-4 text-2xl font-black text-ink">درباره {listing.title}</h2>
-            <p className="whitespace-pre-line text-base leading-8 text-slate-700">{listing.description}</p>
+            <p className="whitespace-pre-line text-base leading-8 text-slate-700">{editorial?.summary ?? listing.description}</p>
           </section>
+
+          {editorial && (
+            <section className="card mb-6 p-6 md:p-8" aria-labelledby="listing-visit-guide">
+              <h2 id="listing-visit-guide" className="text-xl font-black text-ink">برای تماس و مراجعه</h2>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {editorial.sections.map(({ heading, text }) => (
+                  <div key={heading} className="rounded-xl bg-porcelain p-4">
+                    <h3 className="mb-2 font-bold text-ink">{heading}</h3>
+                    <p className="text-sm leading-7 text-slate-700">{text}</p>
+                  </div>
+                ))}
+              </div>
+              <h3 className="mt-5 font-bold text-ink">منابع رسمی</h3>
+              <ul className="mt-2 space-y-2 text-sm">
+                {editorial.sources.map(({ href, label }) => (
+                  <li key={href}><a href={href} className="font-semibold text-primary-800 underline underline-offset-4">{label}</a></li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-slate-600">
+                بازبینی منابع: <time dateTime={editorial.checkedOn}>{editorial.checkedOn}</time>
+              </p>
+              <Link to={editorial.guide.href} className="mt-4 inline-block text-sm font-bold text-primary-800 underline underline-offset-4">{editorial.guide.label}</Link>
+            </section>
+          )}
 
           <section className="mb-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
             <div><span className="block text-xs text-slate-500">منبع اطلاعات</span><strong className="mt-1 block text-sm text-ink">{listing.isClaimed ? 'مالک کسب‌وکار' : 'منابع عمومی'}</strong></div>

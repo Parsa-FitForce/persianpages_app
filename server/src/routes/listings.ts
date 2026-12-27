@@ -14,6 +14,7 @@ import {
 } from '../utils/seo.js';
 import { buildBrowsePageContent } from '../utils/browseContent.js';
 import { getNearbyBrowseSection } from '../utils/browseDiscovery.js';
+import { getListingEditorial, latestEditorialDate } from '../utils/listingEditorial.js';
 import { canReadListing } from '../utils/listingVisibility.js';
 import { isClaimableListing } from '../utils/listingClaim.js';
 
@@ -292,11 +293,16 @@ router.get('/:idOrSlug', optionalAuth, async (req: Request, res: Response) => {
       })
       .slice(0, 6);
 
+    const editorial = getListingEditorial(listing, seoIndexable);
     res.json({
       ...listing,
       seoIndexable,
       canonicalPath,
       currentlyVerified: hasCurrentTrustSignal(listing),
+      ...(editorial && {
+        editorial,
+        contentUpdatedAt: latestEditorialDate(listing.contentUpdatedAt || listing.updatedAt, editorial.checkedOn),
+      }),
       relatedListings,
     });
   } catch (error) {

@@ -9,6 +9,7 @@ import {
 } from '../utils/seo.js';
 import { buildBrowsePageContent, BrowsePageContent } from '../utils/browseContent.js';
 import { getNearbyBrowseSection, type NearbyBrowseSection } from '../utils/browseDiscovery.js';
+import { getListingEditorial, latestEditorialDate, type ListingEditorial } from '../utils/listingEditorial.js';
 import {
   LEGACY_ROUTE_SOURCE,
   LegacyRouteMetadata,
@@ -533,7 +534,7 @@ function renderNavLinks(heading: string, links: NavLink[]): string {
   return `<section><h2>${esc(heading)}</h2><ul>${items}</ul></section>`;
 }
 
-function renderBrowseBody(opts: {
+export function renderBrowseBody(opts: {
   h1: string;
   englishHeading?: string;
   content: BrowsePageContent;
@@ -563,12 +564,15 @@ function renderBrowseBody(opts: {
     })
     .join('');
   const navHtml = navSections.map((s) => renderNavLinks(s.heading, s.links)).join('');
-  const guideHtml = `<section><h2>${esc(content.overviewHeading)}</h2>${content.paragraphs.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('')}<h3>${esc(content.checklistHeading)}</h3><ul>${content.checklist.map((item) => `<li>${esc(item)}</li>`).join('')}</ul><p>${esc(content.accuracyNote)}</p></section>`;
+  const references = content.references?.length
+    ? `<h3>پیوندهای کاربردی</h3><ul>${content.references.map((link) => `<li><a href="${esc(link.href)}">${esc(link.label)}</a></li>`).join('')}</ul>`
+    : '';
+  const guideHtml = `<section><h2>${esc(content.overviewHeading)}</h2>${content.paragraphs.map((paragraph) => `<p>${esc(paragraph)}</p>`).join('')}<h3>${esc(content.checklistHeading)}</h3><ul>${content.checklist.map((item) => `<li>${esc(item)}</li>`).join('')}</ul><p>${esc(content.accuracyNote)}</p>${references}</section>`;
   const listingHtml = items
     ? `<section><h2>${esc(listHeading)}</h2><ul>${items}</ul></section>`
     : '';
   const nearbyHtml = nearby
-    ? `<section><h2>${esc(nearby.heading)}</h2><p>${esc(nearby.intro)}</p><ul>${nearby.listings.map((item) => `<li><a href="${esc(item.href)}">${esc(item.title)}</a> — ${esc(item.city)}</li>`).join('')}</ul></section>`
+    ? `<section><h2>${esc(nearby.heading)}</h2><p>${esc(nearby.intro)}</p><ul>${nearby.listings.map((item) => `<li><a href="${esc(item.href)}">${esc(item.title)}</a> — ${esc(item.city)}${item.specialty ? ` · ${esc(item.specialty)}` : ''}</li>`).join('')}</ul></section>`
     : '';
   return `<main>${renderBreadcrumbs(breadcrumbs)}<h1>${esc(h1)}</h1>${englishHeading ? `<p lang="en" dir="ltr">${esc(englishHeading)}</p>` : ''}<p>${esc(content.intro)}</p><p>تعداد کل: ${totalCount}</p>${nearbyHtml}${listingHtml}${navHtml}${guideHtml}</main>`;
 }
@@ -674,8 +678,9 @@ export function renderListingBody(opts: {
   };
   breadcrumbs: BreadcrumbItem[];
   exploreLinks: NavLink[];
+  editorial?: ListingEditorial | null;
 }): string {
-  const { listing, breadcrumbs, exploreLinks } = opts;
+  const { listing, breadcrumbs, exploreLinks, editorial } = opts;
   const currentlyVerified = hasCurrentTrustSignal(listing);
   const historicalUnverified = listing.source === 'legacy' && !currentlyVerified;
   const listingPath = `/listing/${listing.slug || listing.id}`;
@@ -689,8 +694,9 @@ export function renderListingBody(opts: {
     parts.push(`<p lang="en" dir="ltr">${esc(listing.titleEn.trim())}</p>`);
   }
   parts.push(`<p><strong>${esc(listing.category.nameFa)}</strong> در ${esc(listing.city)}، ${esc(listing.country)}</p>`);
-  if (listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa) {
-    parts.push(`<p>زمینه تخصصی: <strong>${esc(listing.legacyCategoryLabel)}</strong></p>`);
+  const specialty = editorial?.specialty ?? listing.legacyCategoryLabel;
+  if (specialty && specialty !== listing.category.nameFa) {
+    parts.push(`<p>زمینه تخصصی: <strong>${esc(specialty)}</strong></p>`);
   }
   if (historicalUnverified) {
     parts.push('<section aria-labelledby="historical-listing-notice"><h2 id="historical-listing-notice">اطلاعات تاریخی و هنوز تأییدنشده</h2><p>این صفحه از نسخه قدیمی پرشین‌پیجز بازیابی شده و اطلاعات آن هنوز به‌صورت مستقل تأیید نشده است. پیش از مراجعه، تماس یا پرداخت، جزئیات را مستقیماً با کسب‌وکار بررسی کنید.</p></section>');
@@ -703,7 +709,10 @@ export function renderListingBody(opts: {
     parts.push(`<section><h2>عکس‌های ${esc(listing.title)}</h2>${images}</section>`);
   }
   if (listing.description) {
-    parts.push(`<section><h2>درباره ${esc(listing.title)}</h2><p>${esc(listing.description)}</p></section>`);
+    parts.push(`<section><h2>درباره ${esc(listing.title)}</h2><p>${esc(editorial?.summary ?? listing.description)}</p></section>`);
+  }
+  if (editorial) {
+    parts.push(`<section aria-labelledby="listing-visit-guide"><h2 id="listing-visit-guide">برای تماس و مراجعه</h2>${editorial.sections.map(({ heading, text }) => `<h3>${esc(heading)}</h3><p>${esc(text)}</p>`).join('')}<h3>منابع رسمی</h3><ul>${editorial.sources.map(({ href, label }) => `<li><a href="${esc(href)}">${esc(label)}</a></li>`).join('')}</ul><p>بازبینی منابع: <time datetime="${esc(editorial.checkedOn)}">${esc(editorial.checkedOn)}</time></p><p><a href="${esc(editorial.guide.href)}">${esc(editorial.guide.label)}</a></p></section>`);
   }
 
   const qualitySignals = [
@@ -716,7 +725,7 @@ export function renderListingBody(opts: {
   ].filter(Boolean);
   parts.push(`<section><h2>اطلاعات صفحه</h2><p>در این صفحه می‌توانید اطلاعات تماس، آدرس، وب‌سایت، دسته‌بندی و جزئیات ${esc(listing.title)} را در پرشین‌پیجز ببینید.</p>${
     qualitySignals.length > 0 ? `<ul>${qualitySignals.map((signal) => `<li>${esc(signal)}</li>`).join('')}</ul>` : ''
-  }<p>آخرین به‌روزرسانی محتوا: ${esc((listing.contentUpdatedAt || listing.updatedAt).toISOString().split('T')[0])}</p>${
+  }<p>آخرین به‌روزرسانی محتوا: ${esc(latestEditorialDate(listing.contentUpdatedAt || listing.updatedAt, editorial?.checkedOn).toISOString().split('T')[0])}</p>${
     listing.lastVerifiedAt
       ? `<p>آخرین تأیید: ${esc(listing.lastVerifiedAt.toISOString().split('T')[0])}</p>`
       : '<p>آخرین تأیید: هنوز تأیید نشده</p>'
@@ -1373,9 +1382,10 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
       const seoDecision = getListingSeoDecision(listing, duplicateCandidates);
       const url = `${SITE_URL}${seoDecision.canonicalPath}`;
       const image = listing.photos.length > 0 ? listing.photos[0] : DEFAULT_IMAGE;
-      const description = listing.description
+      const editorial = getListingEditorial(listing, seoDecision.seoIndexable);
+      const description = editorial?.summary ?? (listing.description
         ? listing.description.substring(0, 160)
-        : `${listing.title} - ${listing.category.nameFa} در ${listing.city}`;
+        : `${listing.title} - ${listing.category.nameFa} در ${listing.city}`);
 
       const countryCode = countryCodeFromFa(listing.country);
       const citySlug = citySlugFromFa(listing.city, countryCode || undefined);
@@ -1431,10 +1441,11 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         listing,
         breadcrumbs,
         exploreLinks,
+        editorial,
       });
 
       return res.json({
-        title: `${listing.title} | ${SITE_NAME}`,
+        title: editorial?.pageTitle ?? `${listing.title} | ${SITE_NAME}`,
         description,
         image,
         url,
@@ -1442,7 +1453,9 @@ router.get('/:type/:id', async (req: Request, res: Response) => {
         noindex: !seoDecision.seoIndexable,
         bodyHtml,
         jsonLd: [
-          ...(seoDecision.seoIndexable ? [localBusinessJsonLd(listing)] : []),
+          ...(seoDecision.seoIndexable ? [localBusinessJsonLd(editorial
+            ? { ...listing, description: editorial.summary, legacyCategoryLabel: editorial.specialty }
+            : listing)] : []),
           breadcrumbJsonLd(breadcrumbs.map((b, i) => ({ ...b, href: i === breadcrumbs.length - 1 ? url : b.href }))),
         ],
       });

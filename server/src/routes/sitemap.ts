@@ -6,6 +6,8 @@ import {
   selectCanonicalListings,
 } from '../utils/seo.js';
 import { citySlugFromFa, countryCodeFromFa } from './meta.js';
+import { CITY_GUIDE_CONTENT_DATES } from '../utils/browseContent.js';
+import { getListingEditorial, latestEditorialDate } from '../utils/listingEditorial.js';
 
 const prisma = new PrismaClient();
 const SITE_URL = 'https://persianpages.com';
@@ -208,7 +210,7 @@ async function getListingSitemapUrls(): Promise<SitemapUrl[]> {
 
   return selectCanonicalListings(listings).map((listing) => ({
     loc: `${SITE_URL}/listing/${listing.slug || listing.id}`,
-    lastmod: listing.contentUpdatedAt || listing.updatedAt,
+    lastmod: latestEditorialDate(listing.contentUpdatedAt || listing.updatedAt, getListingEditorial(listing, true)?.checkedOn),
   }));
 }
 
@@ -303,9 +305,10 @@ async function getBrowseSitemapUrls(): Promise<SitemapUrl[]> {
   for (const [key, stats] of cityPages) {
     if (stats.count < MIN_INDEXABLE_BROWSE_LISTINGS) continue;
     const [countryCode, citySlug] = key.split('|');
+    const path = `/browse/${countryCode}/${citySlug}`;
     urls.push({
-      loc: `${SITE_URL}/browse/${countryCode}/${citySlug}`,
-      lastmod: stats.updatedAt,
+      loc: `${SITE_URL}${path}`,
+      lastmod: latestEditorialDate(stats.updatedAt, CITY_GUIDE_CONTENT_DATES.get(path)),
     });
   }
 

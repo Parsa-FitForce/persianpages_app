@@ -318,7 +318,7 @@ export default function BrowsePage() {
                 <li key={listing.href}>
                   <Link to={listing.href} className="block rounded-lg bg-white p-3 text-sm hover:text-primary-800 hover:underline">
                     <span className="block font-bold text-ink">{listing.title}</span>
-                    <span className="mt-1 block text-slate-600">{listing.city}</span>
+                    <span className="mt-1 block text-slate-600">{listing.city}{listing.specialty ? ` · ${listing.specialty}` : ''}</span>
                   </Link>
                 </li>
               ))}
@@ -422,7 +422,17 @@ export default function BrowsePage() {
             </ul>
             <p className="mt-5 border-t border-slate-200 pt-4 text-xs leading-6 text-slate-500 md:text-sm">
               {browseContent.accuracyNote}
-            </p></div>
+            </p>
+            {Boolean(browseContent.references?.length) && (
+              <div className="mt-4">
+                <h3 className="mb-2 text-sm font-bold text-ink">پیوندهای کاربردی</h3>
+                <ul className="space-y-2 text-sm leading-6">
+                  {browseContent.references?.map(({ href, label }) => (
+                    <li key={href}><a href={href} className="font-semibold text-primary-800 underline underline-offset-4">{label}</a></li>
+                  ))}
+                </ul>
+              </div>
+            )}</div>
           </section>
         )}
       </div>

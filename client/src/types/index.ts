@@ -70,8 +70,19 @@ export interface Listing {
   category: Category;
 }
 
+export type ListingEditorial = {
+  checkedOn: string;
+  specialty: string;
+  pageTitle: string;
+  summary: string;
+  sections: { heading: string; text: string }[];
+  sources: { label: string; href: string }[];
+  guide: { label: string; href: string };
+};
+
 export interface ListingDetailResponse extends Listing {
   relatedListings: Listing[];
+  editorial?: ListingEditorial;
 }
 
 export interface ListingsResponse {
@@ -92,10 +103,11 @@ export interface BrowsePageContent {
   checklist: string[];
   accuracyNote: string;
   metaDescription: string;
+  references?: { label: string; href: string }[];
   nearby?: {
     heading: string;
     intro: string;
-    listings: { title: string; city: string; href: string }[];
+    listings: { title: string; city: string; href: string; specialty?: string }[];
   } | null;
 }
 
