@@ -20,8 +20,7 @@ export default function NeighborhoodArtwork({ className = '' }: { className?: st
       <path fill="#f6ddab" d="M190 121h161v134H190z" />
       <path fill="#cf6d71" d="M184 115h174v14H184z" />
       <path fill="#f8f0dc" d="M222 87h98a10 10 0 0 1 10 10v25H212V97a10 10 0 0 1 10-10Z" />
-      <path fill="#83bdb0" strokeWidth="2.3" d="m271 91 8 12 12 8-12 8-8 12-8-12-12-8 12-8 8-12Z" />
-      <path fill="#edbb63" strokeWidth="2" d="m271 104 7 7-7 7-7-7 7-7Z" />
+      <image href="/favicon.svg" x="253" y="87" width="36" height="36" />
       <path fill="#bfe0d5" d="M204 177h66v59h-66z" />
       <path fill="#fcf2d8" d="M282 177h51v78h-51z" />
       <path fill="#a7cfc7" d="M289 185h37v49h-37z" />

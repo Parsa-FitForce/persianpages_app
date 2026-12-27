@@ -49,6 +49,13 @@ body {
 
 .site-header { border-top: 3px solid #eeb35e; }
 .site-header a[aria-current='page'] { color: var(--jam); background: #faedf0; }
+.brand-mark { display: inline-flex; align-items: center; gap: .5rem; border-radius: .45rem; color: var(--atlas-ink); white-space: nowrap; }
+.brand-mark__symbol { flex: none; width: 2.7rem; height: 2.7rem; }
+.brand-mark__wordmark { display: grid; justify-items: start; }
+.brand-mark__persian { font-size: 1.35rem; line-height: 1.1; font-weight: 900; }
+.brand-mark__english { margin-top: .23rem; font-size: .71rem; line-height: 1.15; font-weight: 700; color: var(--jam); }
+.brand-mark--inverted { color: #fff7e6; }
+.brand-mark--inverted .brand-mark__english { color: #f2cd83; }
 .home-hero { background: var(--sand-wash); border-bottom: 1px solid var(--atlas-rule); }
 .home-kicker { display: flex; align-items: center; gap: .65rem; margin-bottom: .9rem; font-size: .86rem; font-weight: 750; color: var(--jam); }
 .home-kicker span { width: .52rem; height: .52rem; background: #ba555c; transform: rotate(45deg); flex: none; }
@@ -101,6 +108,8 @@ body {
 @media (min-width: 1024px) { .country-card-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 
 @media (max-width: 639px) {
+  .brand-mark__symbol { width: 2.45rem; height: 2.45rem; }
+  .brand-mark__persian { font-size: 1.22rem; }
   .neighborhood-cities { margin-top: -.9rem; padding: .85rem; }
   .country-art { width: min(76%, 15rem); }
 }

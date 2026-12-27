@@ -85,8 +85,8 @@ export default function Home() {
       </Helmet>
 
       <section className="home-hero">
-        <div className="mx-auto grid max-w-7xl items-center gap-9 px-4 py-9 sm:px-6 md:py-14 lg:grid-cols-[1.06fr_.94fr] lg:gap-14 lg:px-8 lg:py-16">
-          <div>
+        <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-9 px-4 py-9 sm:px-6 md:py-14 lg:grid-cols-[1.06fr_.94fr] lg:gap-14 lg:px-8 lg:py-16">
+          <div className="min-w-0">
             <p className="home-kicker"><span aria-hidden="true" />راهنمای جامعه ایرانی، شهر به شهر</p>
             <h1 className="home-title text-balance">
               کسب‌وکارهای ایرانی را در شهر خود پیدا کنید
