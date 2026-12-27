@@ -31,7 +31,7 @@ export default function Header() {
   const userInitial = user?.name?.charAt(0)?.toUpperCase() || '?';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur">
+    <header className="site-header sticky top-0 z-50 border-b border-slate-200/90 bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-4">
           <BrandMark />
@@ -40,8 +40,8 @@ export default function Header() {
         </div>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="ناوبری اصلی">
-          <Link to="/search" className={navClass('/search')}>جستجوی کسب‌وکار</Link>
-          <Link to="/select-country" className={navClass('/select-country')}>راهنمای شهرها</Link>
+          <Link to="/search" aria-current={pathname === '/search' ? 'page' : undefined} className={navClass('/search')}>جستجوی کسب‌وکار</Link>
+          <Link to="/select-country" className={pathname.startsWith('/browse/') ? 'rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-800' : navClass('/select-country')}>راهنمای شهرها</Link>
           {user ? (
             <>
               <Link to="/listings/new" className="btn-primary mr-2 text-sm">افزودن کسب‌وکار</Link>
@@ -61,7 +61,7 @@ export default function Header() {
               </div>
             </>
           ) : (
-            <><Link to="/login" className={`${navClass('/login')} mr-2`}>ورود</Link><Link to="/register" className="btn-primary text-sm">ثبت رایگان کسب‌وکار</Link></>
+            <><Link to="/login" className={`${navClass('/login')} mr-2`}>ورود</Link><Link to="/register" className="btn-berry text-sm">ثبت رایگان کسب‌وکار</Link></>
           )}
         </nav>
 
@@ -77,9 +77,9 @@ export default function Header() {
             <Link to="/search" className={navClass('/search')}>جستجوی کسب‌وکار</Link>
             <Link to="/select-country" className={navClass('/select-country')}>راهنمای شهرها</Link>
             {user ? (
-              <><Link to="/dashboard" className={navClass('/dashboard')}>داشبورد کسب‌وکار</Link><Link to="/listings/new" className="btn-primary mt-2 text-center text-sm">افزودن کسب‌وکار</Link><button type="button" onClick={logout} className="mt-1 rounded-lg px-3 py-2 text-right text-sm font-semibold text-slate-600">خروج</button></>
+              <><Link to="/dashboard" className={navClass('/dashboard')}>داشبورد کسب‌وکار</Link><Link to="/settings" className={navClass('/settings')}>تنظیمات</Link><Link to="/listings/new" className="btn-primary mt-2 text-center text-sm">افزودن کسب‌وکار</Link><button type="button" onClick={logout} className="mt-1 rounded-lg px-3 py-2 text-right text-sm font-semibold text-slate-600">خروج</button></>
             ) : (
-              <div className="mt-2 grid grid-cols-2 gap-2"><Link to="/login" className="btn-secondary text-center text-sm">ورود</Link><Link to="/register" className="btn-primary text-center text-sm">ثبت کسب‌وکار</Link></div>
+              <div className="mt-2 grid grid-cols-2 gap-2"><Link to="/login" className="btn-secondary text-center text-sm">ورود</Link><Link to="/register" className="btn-berry text-center text-sm">ثبت کسب‌وکار</Link></div>
             )}
           </div>
         </nav>

@@ -5,6 +5,8 @@ import { categoriesApi, listingsApi } from '../services/api';
 import type { Category, Listing } from '../types';
 import { getCountryByCode, getCitiesByCountry } from '../i18n/locations';
 import ListingCard from '../components/ListingCard';
+import DirectoryIcon from '../components/DirectoryIcon';
+import CategoryIcon from '../components/CategoryIcon';
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -82,28 +84,28 @@ export default function Search() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
 
-      <section className="atlas-grid bg-ink py-10 text-white sm:py-14">
+      <section className="directory-mast py-8 sm:py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mb-5 flex items-center gap-3">
             {selectedCountry && <span className="text-3xl" aria-hidden="true">{selectedCountry.flag}</span>}
             <div>
-              <p className="text-xs font-bold tracking-wide text-primary-300">جستجوی دایرکتوری</p>
-              <h1 className="mt-1 text-2xl font-black sm:text-3xl">
+              <h1 className="text-3xl font-black leading-tight sm:text-4xl">
                 {selectedCountry ? `کسب‌وکارهای ایرانی در ${selectedCountry.name}` : 'کسب‌وکار ایرانی پیدا کنید'}
               </h1>
             </div>
           </div>
-          <form onSubmit={submitSearch} className="flex max-w-3xl flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl shadow-black/20 sm:flex-row" role="search">
+          <form onSubmit={submitSearch} className="directory-searchbox max-w-3xl" role="search">
             <label htmlFor="directory-search" className="sr-only">نام کسب‌وکار، خدمات یا محصول</label>
+            <DirectoryIcon name="search" className="h-5 w-5 shrink-0 text-primary-700" />
             <input
               id="directory-search"
               type="search"
               value={draftSearch}
               onChange={(event) => setDraftSearch(event.target.value)}
               placeholder="مثلاً وکیل، دندانپزشک یا رستوران…"
-              className="min-w-0 flex-1 rounded-xl border-0 bg-transparent px-4 py-3 text-base text-ink placeholder:text-slate-400 focus:ring-0"
+              className="min-w-0 flex-1 bg-transparent py-3 text-base text-ink placeholder:text-slate-500"
             />
-            <button type="submit" className="rounded-xl bg-saffron px-6 py-3 text-sm font-black text-ink transition hover:bg-amber-400">جستجو</button>
+            <button type="submit" className="btn-sun shrink-0">جستجو</button>
           </form>
         </div>
       </section>
@@ -111,18 +113,18 @@ export default function Search() {
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="grid min-w-0 gap-4 md:grid-cols-2 lg:sticky lg:top-24 lg:block lg:self-start lg:space-y-5" aria-label="فیلترهای جستجو">
-            <FilterPanel title="دسته‌بندی">
-              <FilterButton active={!categorySlug} onClick={() => updateFilter('category', '')}>همه دسته‌ها</FilterButton>
+            <FilterPanel title="دسته‌بندی" icon="grid">
+              <FilterButton active={!categorySlug} onClick={() => updateFilter('category', '')}><CategoryIcon slug="directory" size="chip" />همه دسته‌ها</FilterButton>
               {categories.map((category) => (
                 <FilterButton key={category.id} active={categorySlug === category.slug} onClick={() => updateFilter('category', category.slug)}>
-                  <span aria-hidden="true">{category.icon}</span>
+                  <CategoryIcon slug={category.slug} size="chip" />
                   <span>{category.nameFa}</span>
                 </FilterButton>
               ))}
             </FilterPanel>
 
             {countryCities.length > 0 && (
-              <FilterPanel title="شهر">
+              <FilterPanel title="شهر" icon="pin">
                 <FilterButton active={!city} onClick={() => updateFilter('city', '')}>همه شهرها</FilterButton>
                 {countryCities.map((countryCity) => (
                   <FilterButton key={countryCity.nameEn} active={city === countryCity.name} onClick={() => updateFilter('city', countryCity.name)}>
@@ -160,7 +162,7 @@ export default function Search() {
             {hasFilters && (
               <div className="mb-6 flex flex-wrap gap-2">
                 {search && <ActiveFilter label={`«${search}»`} onClear={() => updateFilter('search', '')} />}
-                {selectedCategory && <ActiveFilter label={`${selectedCategory.icon} ${selectedCategory.nameFa}`} onClear={() => updateFilter('category', '')} />}
+                {selectedCategory && <ActiveFilter label={selectedCategory.nameFa} categorySlug={selectedCategory.slug} onClear={() => updateFilter('category', '')} />}
                 {city && <ActiveFilter label={city} onClear={() => updateFilter('city', '')} />}
               </div>
             )}
@@ -171,7 +173,7 @@ export default function Search() {
               </div>
             ) : listings.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-16 text-center">
-                <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-2xl" aria-hidden="true">⌕</div>
+                <span className="directory-empty-icon mb-4"><DirectoryIcon name="empty" className="h-7 w-7" /></span>
                 <h3 className="text-xl font-black text-ink">نتیجه‌ای پیدا نشد</h3>
                 <p className="mt-2 text-sm text-slate-600">عبارت کوتاه‌تری امتحان کنید یا یکی از فیلترها را بردارید.</p>
               </div>
@@ -203,28 +205,28 @@ export default function Search() {
   );
 }
 
-function FilterPanel({ title, children }: { title: string; children: React.ReactNode }) {
+function FilterPanel({ title, icon, children }: { title: string; icon: 'grid' | 'pin'; children: React.ReactNode }) {
   return (
-    <section className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-sm font-black text-ink">{title}</h2>
-      <div className="flex gap-2 overflow-x-auto pb-1 lg:max-h-72 lg:block lg:space-y-1 lg:overflow-y-auto lg:pl-1">{children}</div>
+    <section className="directory-panel min-w-0 p-4">
+      <h2 className="mb-3 flex items-center gap-2 text-sm font-black text-ink"><DirectoryIcon name={icon} className="h-4 w-4 text-primary-700" />{title}</h2>
+      <div className="flex gap-2 overflow-x-auto p-1 lg:max-h-[32rem] lg:block lg:space-y-1 lg:overflow-y-auto">{children}</div>
     </section>
   );
 }
 
 function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} aria-pressed={active} className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-3 py-2 text-right text-sm transition lg:w-full ${active ? 'bg-ink font-bold text-white' : 'text-slate-700 hover:bg-primary-50 hover:text-primary-800'}`}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-right text-sm transition-colors lg:w-full ${active ? 'bg-ink font-bold text-white' : 'text-slate-700 hover:bg-primary-50 hover:text-primary-800'}`}>
       {children}
     </button>
   );
 }
 
-function ActiveFilter({ label, onClear }: { label: string; onClear: () => void }) {
+function ActiveFilter({ label, categorySlug, onClear }: { label: string; categorySlug?: string; onClear: () => void }) {
   return (
     <span className="inline-flex items-center gap-2 rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-sm font-bold text-primary-800">
-      {label}
-      <button onClick={onClear} aria-label={`حذف فیلتر ${label}`} className="rounded-full text-primary-600 hover:text-primary-950">×</button>
+      {categorySlug && <CategoryIcon slug={categorySlug} size="chip" />}{label}
+      <button type="button" onClick={onClear} aria-label={`حذف فیلتر ${label}`} className="grid h-7 w-7 place-items-center rounded-full text-primary-800 hover:bg-primary-100"><DirectoryIcon name="close" className="h-3.5 w-3.5" /></button>
     </span>
   );
 }

@@ -5,6 +5,8 @@ import { categoriesApi, listingsApi } from '../services/api';
 import type { BrowsePageContent, Category, Listing } from '../types';
 import { getCountryByCode, getCitiesByCountry, getCityBySlug, toSlug } from '../i18n/locations';
 import ListingCard from '../components/ListingCard';
+import CategoryIcon from '../components/CategoryIcon';
+import DirectoryIcon from '../components/DirectoryIcon';
 import { getCollectionPageSchema, getItemListSchema } from '../utils/structuredData';
 
 const MIN_INDEXABLE_BROWSE_LISTINGS = 25;
@@ -210,30 +212,30 @@ export default function BrowsePage() {
         ) : null}
       </Helmet>
 
-      <section className="atlas-grid bg-ink text-white">
+      <section className="directory-mast">
         <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 md:py-14 lg:px-8">
-          <nav className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-300" aria-label="مسیر صفحه">
-            <Link to="/" className="hover:text-white">پرشین‌پیجز</Link><span aria-hidden="true">/</span>
-            {country && <>{resolvedCity || selectedCategory ? <Link to={`/browse/${countryCode}`} className="hover:text-white">{country.name}</Link> : <span>{country.name}</span>}</>}
-            {resolvedCity && <><span aria-hidden="true">/</span>{selectedCategory ? <Link to={`/browse/${countryCode}/${citySlug}`} className="hover:text-white">{resolvedCity.name}</Link> : <span>{resolvedCity.name}</span>}</>}
+          <nav className="mb-6 flex flex-wrap items-center gap-2 text-xs text-slate-600" aria-label="مسیر صفحه">
+            <Link to="/" className="hover:text-primary-800">پرشین‌پیجز</Link><span aria-hidden="true">/</span>
+            {country && <>{resolvedCity || selectedCategory ? <Link to={`/browse/${countryCode}`} className="hover:text-primary-800">{country.name}</Link> : <span>{country.name}</span>}</>}
+            {resolvedCity && <><span aria-hidden="true">/</span>{selectedCategory ? <Link to={`/browse/${countryCode}/${citySlug}`} className="hover:text-primary-800">{resolvedCity.name}</Link> : <span>{resolvedCity.name}</span>}</>}
             {selectedCategory && <><span aria-hidden="true">/</span><span>{selectedCategory.nameFa}</span></>}
           </nav>
           <div className="grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
             <div>
-              <div className="mb-3 flex items-center gap-3">{country && <span className="text-3xl" aria-hidden="true">{country.flag}</span>}<span className="rounded-lg bg-white/10 px-2.5 py-1 text-sm font-bold text-primary-100">{loading ? '…' : total.toLocaleString('fa-IR')} نتیجه</span></div>
+              <div className="mb-3 flex items-center gap-3">{country && <span className="text-3xl" aria-hidden="true">{country.flag}</span>}<span className="rounded-lg border border-primary-200 bg-white px-2.5 py-1 text-sm font-bold text-primary-800">{loading ? '…' : total.toLocaleString('fa-IR')} نتیجه</span></div>
               <h1 className="text-balance text-3xl font-black leading-tight md:text-5xl">{heading}</h1>
-              <p lang="en" dir="ltr" className="mt-2 w-fit font-latin text-sm font-semibold text-primary-200">{englishHeading}</p>
-              {!loading && browseContent && <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 md:text-base">{browseContent.intro}</p>}
+              <p lang="en" dir="ltr" className="mt-2 w-fit font-latin text-sm font-semibold text-primary-800">{englishHeading}</p>
+              {!loading && browseContent && <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-600 md:text-base">{browseContent.intro}</p>}
             </div>
-            <Link to="/search" className="inline-flex w-fit rounded-xl bg-white px-4 py-3 text-sm font-bold text-ink hover:bg-primary-50">جستجو در همه فهرست‌ها</Link>
+            <Link to="/search" className="btn-secondary inline-flex w-fit text-sm">جستجو در همه فهرست‌ها</Link>
           </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6 md:py-10 lg:px-8">
         {/* Category Pills */}
-        <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
-          <h2 className="mb-3 text-sm font-bold text-ink">محدود کردن بر اساس دسته</h2>
+        <div className="directory-panel mb-4 p-4 md:p-5">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink"><DirectoryIcon name="grid" className="h-4 w-4 text-primary-700" />محدود کردن بر اساس دسته</h2>
           <div className="flex md:flex-wrap gap-2 overflow-x-auto pb-1 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide">
             <Link
               to={resolvedCity ? `/browse/${countryCode}/${citySlug}` : `/browse/${countryCode}`}
@@ -259,7 +261,7 @@ export default function BrowsePage() {
                       : 'bg-slate-100 text-slate-700 hover:bg-primary-50 hover:text-primary-800'
                   }`}
                 >
-                  <span>{cat.icon}</span>
+                  <CategoryIcon slug={cat.slug} size="chip" />
                   <span>{cat.nameFa}</span>
                   {categoryCountBySlug.has(cat.slug) && <span className="opacity-60">{categoryCountBySlug.get(cat.slug)?.toLocaleString('fa-IR')}</span>}
                 </Link>
@@ -270,8 +272,8 @@ export default function BrowsePage() {
 
         {/* City Pills */}
         {visibleCities.length > 0 && (
-          <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 md:p-5">
-            <h2 className="mb-3 text-sm font-bold text-ink">محدود کردن بر اساس شهر</h2>
+          <div className="directory-panel mb-6 p-4 md:p-5">
+            <h2 className="mb-3 flex items-center gap-2 text-sm font-bold text-ink"><DirectoryIcon name="pin" className="h-4 w-4 text-primary-700" />محدود کردن بر اساس شهر</h2>
             <div className="flex md:flex-wrap gap-2 overflow-x-auto pb-1 md:pb-0 -mx-4 px-4 md:mx-0 md:px-0 scrollbar-hide">
               <Link
                 to={resolvedCategorySlug ? `/browse/${countryCode}/category/${resolvedCategorySlug}` : `/browse/${countryCode}`}
@@ -308,13 +310,13 @@ export default function BrowsePage() {
         )}
 
         {!loading && browseContent?.nearby && (
-          <section className="mb-8 rounded-2xl border border-slate-200 bg-white p-5" aria-labelledby="browse-nearby-heading">
+          <section className="directory-invitation mb-8 rounded-xl p-5" aria-labelledby="browse-nearby-heading">
             <h2 id="browse-nearby-heading" className="text-lg font-black text-ink">{browseContent.nearby.heading}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">{browseContent.nearby.intro}</p>
             <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {browseContent.nearby.listings.map((listing) => (
                 <li key={listing.href}>
-                  <Link to={listing.href} className="block rounded-xl bg-porcelain p-3 text-sm hover:bg-primary-50">
+                  <Link to={listing.href} className="block rounded-lg bg-white p-3 text-sm hover:text-primary-800 hover:underline">
                     <span className="block font-bold text-ink">{listing.title}</span>
                     <span className="mt-1 block text-slate-600">{listing.city}</span>
                   </Link>
@@ -336,7 +338,7 @@ export default function BrowsePage() {
           </div>
         ) : listings.length === 0 ? (
           <div className="text-center py-20">
-            <div className="text-6xl mb-4">🔍</div>
+            <span className="directory-empty-icon mb-4"><DirectoryIcon name="empty" className="h-7 w-7" /></span>
             <h3 className="text-xl font-semibold text-gray-900 mb-2">نتیجه‌ای یافت نشد</h3>
             <p className="text-gray-500">فیلترهای جستجو را تغییر دهید</p>
           </div>

@@ -72,7 +72,7 @@ export default function Settings() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="max-w-2xl mx-auto px-4 py-8 space-y-6">
-        <h1 className="text-2xl font-bold">تنظیمات حساب</h1>
+        <h1 className="listing-hero p-5 text-2xl font-black sm:p-7">تنظیمات حساب</h1>
 
         {/* Profile Card */}
         <div className="card p-6">

@@ -10,8 +10,8 @@ const GUIDE_LINKS = [
 
 export default function Footer() {
   return (
-    <footer className="mt-20 bg-ink text-slate-300">
-      <div className="atlas-grid mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="mt-16 border-t-4 border-primary-700 bg-ink text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-[1.2fr_1fr_1fr]">
           <div>
             <BrandMark inverted />

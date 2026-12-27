@@ -433,7 +433,7 @@ export default function ListingForm() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="max-w-3xl mx-auto px-4 py-8">
-        <h1 className="text-2xl font-bold mb-8">
+        <h1 className="listing-hero mb-8 p-5 text-2xl font-black sm:p-7">
           {isEdit ? 'ویرایش کسب‌وکار' : 'افزودن کسب‌وکار'}
         </h1>
 
@@ -482,7 +482,7 @@ export default function ListingForm() {
               <option value="">انتخاب کنید</option>
               {categories.map((cat) => (
                 <option key={cat.id} value={cat.id}>
-                  {cat.icon} {cat.nameFa}
+                  {cat.nameFa}
                 </option>
               ))}
             </select>

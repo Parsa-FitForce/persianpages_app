@@ -54,7 +54,7 @@ export default function Register() {
         <title>ثبت‌نام | PersianPages</title>
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
-      <div className="min-h-[80vh] flex items-center justify-center px-4">
+      <div className="account-page flex min-h-[75vh] items-center justify-center px-4">
         <div className="card p-8 w-full max-w-md">
           <h1 className="text-2xl font-bold text-center mb-6">ثبت‌نام</h1>
 

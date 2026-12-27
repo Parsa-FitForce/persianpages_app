@@ -5,6 +5,7 @@ import { listingsApi } from '../services/api';
 import type { Listing } from '../types';
 import { useAuth } from '../hooks/useAuth';
 import { resolveImageUrl } from '../utils/image';
+import CategoryIcon from '../components/CategoryIcon';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -37,7 +38,7 @@ export default function Dashboard() {
         <meta name="robots" content="noindex, nofollow" />
       </Helmet>
       <div className="max-w-7xl mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
+        <div className="listing-hero mb-8 flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7">
           <div>
             <h1 className="text-2xl font-bold">داشبورد</h1>
           <p className="text-gray-600">خوش آمدید، {user?.name}</p>
@@ -61,9 +62,9 @@ export default function Dashboard() {
         ) : (
           <div className="divide-y divide-gray-100">
             {listings.map((listing) => (
-              <div key={listing.id} className="p-4 flex items-center justify-between">
-                <div className="flex items-center gap-4">
-                  <div className="w-16 h-16 bg-gray-100 rounded-lg flex items-center justify-center text-2xl">
+              <div key={listing.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="flex min-w-0 items-center gap-4">
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-2xl">
                     {listing.photos[0] ? (
                       <img
                         src={resolveImageUrl(listing.photos[0])}
@@ -71,11 +72,11 @@ export default function Dashboard() {
                         className="w-full h-full object-cover rounded-lg"
                       />
                     ) : (
-                      listing.category.icon
+                      <CategoryIcon slug={listing.category.slug} />
                     )}
                   </div>
                   <div>
-                    <h3 className="font-medium">{listing.title}</h3>
+                    <h3 className="break-words font-medium">{listing.title}</h3>
                     <p className="text-sm text-gray-500">
                       {listing.category.nameFa} • {listing.city}
                     </p>

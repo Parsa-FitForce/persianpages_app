@@ -78,7 +78,7 @@ export default function App() {
         user={user ? { name: user.name, email: user.email } : null}
         locale="fa"
         theme={{ primary: 'bg-primary-600', primaryHover: 'hover:bg-primary-700', text: 'text-white' }}
-        buttonPosition="bottom-6 left-6"
+        buttonPosition="bottom-3 left-3 sm:bottom-6 sm:left-6"
       />
       <Suspense fallback={<PageLoader />}>
         <Routes>

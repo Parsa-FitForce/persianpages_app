@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#16a34a"/>
-  <text x="16" y="23" text-anchor="middle" font-family="Tahoma, Arial, sans-serif" font-size="20" font-weight="700" fill="white">پ</text>
+  <rect width="32" height="32" rx="8" fill="#172e40"/>
+  <path d="m16 7 9 9-9 9-9-9 9-9Z" fill="#efc575"/>
+  <path d="m16 13 3 3-3 3-3-3 3-3Z" fill="#172e40"/>
 </svg>

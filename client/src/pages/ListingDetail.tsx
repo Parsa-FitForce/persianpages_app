@@ -11,6 +11,8 @@ import { getLocalBusinessSchema, getBreadcrumbSchema } from '../utils/structured
 import { resolveImageUrl } from '../utils/image';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import ListingCard from '../components/ListingCard';
+import DirectoryIcon from '../components/DirectoryIcon';
+import CategoryIcon from '../components/CategoryIcon';
 import { countries, getCitiesByCountry, toSlug } from '../i18n/locations';
 
 function PhotoGallery({ photos, title }: { photos: string[]; title: string }) {
@@ -249,10 +251,10 @@ export default function ListingDetail() {
         <Link to={categoryUrl} className="hover:text-primary-700">{listing.category.nameFa}</Link>
       </nav>
 
-      <header className="mb-7 grid gap-5 border-b border-slate-200 pb-7 md:grid-cols-[1fr_auto] md:items-end">
+      <header className="listing-hero mb-7 grid gap-5 p-5 sm:p-7 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <Link to={categoryUrl} className="rounded-lg bg-primary-50 px-2.5 py-1 text-sm font-bold text-primary-800">{listing.category.icon} {listing.category.nameFa}</Link>
+            <Link to={categoryUrl} className="inline-flex items-center gap-1.5 rounded-lg bg-white px-2 py-1 text-sm font-bold text-primary-800"><CategoryIcon slug={listing.category.slug} size="chip" />{listing.category.nameFa}</Link>
             {listing.legacyCategoryLabel && listing.legacyCategoryLabel !== listing.category.nameFa && (
               <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-sm font-bold text-slate-700">
                 {listing.legacyCategoryLabel}
@@ -276,9 +278,13 @@ export default function ListingDetail() {
           </div>
           <h1 className="text-balance text-3xl font-black leading-tight text-ink md:text-5xl">{listing.title}</h1>
           {listing.titleEn && listing.titleEn.trim() !== listing.title.trim() && (
-            <p className="mt-2 text-lg font-semibold text-slate-500" lang="en" dir="ltr">{listing.titleEn}</p>
+            <p className="mt-2 w-fit break-words text-lg font-semibold text-slate-600" lang="en" dir="ltr">{listing.titleEn}</p>
           )}
-          <p className="mt-3 text-slate-600">{listing.address}، {listing.city}، {listing.country}</p>
+          <p className="mt-4 flex items-start gap-2 break-words text-slate-700"><DirectoryIcon name="pin" className="h-5 w-5 shrink-0 text-primary-700" /><span><bdi>{listing.address}</bdi>، {listing.city}، {listing.country}</span></p>
+          {!historicalUnverified && (listing.phone || listing.website) && <div className="mt-4 flex flex-wrap gap-2 lg:hidden">
+            {listing.phone && <a href={`tel:${listing.phone}`} className="btn-primary inline-flex items-center gap-2"><DirectoryIcon name="phone" className="h-4 w-4" />تماس تلفنی</a>}
+            {listing.website && <a href={listing.website} target="_blank" rel="noopener noreferrer nofollow" className="btn-secondary inline-flex items-center gap-2"><DirectoryIcon name="web" className="h-4 w-4" />وب‌سایت رسمی</a>}
+          </div>}
         </div>
         <div className="flex flex-wrap gap-2">
           {isOwner && (
@@ -293,7 +299,7 @@ export default function ListingDetail() {
             <button
               onClick={handleClaimClick}
               disabled={claiming}
-              className="btn-primary disabled:opacity-50"
+              className="btn-secondary disabled:opacity-50"
             >
               {claiming ? 'در حال ثبت...' : 'این کسب‌وکار من است'}
             </button>
@@ -301,7 +307,7 @@ export default function ListingDetail() {
           {isUnclaimed && !user && (
             <Link
               to="/login"
-              className="btn-primary"
+              className="btn-secondary"
             >
               ورود برای ثبت مالکیت
             </Link>
@@ -359,7 +365,7 @@ export default function ListingDetail() {
 
           {/* Map */}
           <section className="card p-6 md:p-8">
-            <h2 className="mb-4 text-xl font-black text-ink">موقعیت و مسیریابی</h2>
+            <h2 className="mb-4 flex items-center gap-2 text-xl font-black text-ink"><DirectoryIcon name="compass" className="h-5 w-5 text-primary-700" />موقعیت و مسیریابی</h2>
             {listing.latitude && listing.longitude && isLoaded ? (
               <>
                 <div className="rounded-xl overflow-hidden mb-3" style={{ height: 300 }}>
@@ -409,11 +415,11 @@ export default function ListingDetail() {
 
         {/* Sidebar */}
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <div className="card p-6">
+          <div className="card contact-panel p-6">
             <h2 className="mb-4 text-xl font-black text-ink">تماس با کسب‌وکار</h2>
             <div className="mb-5 grid gap-2">
-              {listing.phone && <a href={`tel:${listing.phone}`} className="btn-primary text-center">تماس تلفنی</a>}
-              {listing.website && <a href={listing.website} target="_blank" rel="noopener noreferrer nofollow" className="btn-secondary text-center">باز کردن وب‌سایت رسمی</a>}
+              {listing.phone && <a href={`tel:${listing.phone}`} className="btn-primary inline-flex items-center justify-center gap-2"><DirectoryIcon name="phone" className="h-4 w-4" />تماس تلفنی</a>}
+              {listing.website && <a href={listing.website} target="_blank" rel="noopener noreferrer nofollow" className="btn-secondary inline-flex items-center justify-center gap-2"><DirectoryIcon name="web" className="h-4 w-4" />باز کردن وب‌سایت رسمی</a>}
             </div>
             <div className="space-y-3">
               {listing.phone && (() => {
@@ -421,7 +427,7 @@ export default function ListingDetail() {
                 const display = parsed ? parsed.formatInternational() : listing.phone;
                 return (
                   <div className="flex items-center gap-3">
-                    <span className="text-gray-400">📞</span>
+                    <span className="directory-control-icon"><DirectoryIcon name="phone" className="h-4 w-4" /></span>
                     <a href={`tel:${listing.phone}`} className="hover:text-primary-600" dir="ltr">
                       {display}
                     </a>
@@ -429,7 +435,7 @@ export default function ListingDetail() {
                 );
               })()}
               <div className="flex items-center gap-3">
-                <span className="text-gray-400">📍</span>
+                <span className="directory-control-icon"><DirectoryIcon name="pin" className="h-4 w-4" /></span>
                 <a
                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.address + ', ' + listing.city + ', ' + listing.country)}`}
                   target="_blank"
@@ -441,7 +447,7 @@ export default function ListingDetail() {
               </div>
               {listing.website && (
                 <div className="flex items-center gap-3">
-                  <span className="text-gray-400">🌐</span>
+                  <span className="directory-control-icon"><DirectoryIcon name="globe" className="h-4 w-4" /></span>
                   <a
                     href={listing.website}
                     target="_blank"
@@ -467,7 +473,7 @@ export default function ListingDetail() {
             );
             return (
               <div className="card p-6">
-                <h2 className="font-semibold mb-4">ساعات کاری</h2>
+                <h2 className="mb-4 flex items-center gap-2 font-semibold"><DirectoryIcon name="clock" className="h-4 w-4 text-primary-700" />ساعات کاری</h2>
                 <div className="space-y-2">
                   {dayOrder.map((day) => {
                     const hours = hoursMap[day];

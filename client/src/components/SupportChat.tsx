@@ -238,8 +238,10 @@ export default function SupportChat({
       {/* Floating button */}
       {!isOpen && (
         <button
+          type="button"
+          aria-label={isRtl ? 'گفت‌وگو با پشتیبانی' : 'Chat with support'}
           onClick={() => setIsOpen(true)}
-          className={`fixed ${buttonPosition} z-[60] w-14 h-14 rounded-full ${theme.primary} ${theme.primaryHover} ${theme.text} shadow-lg flex items-center justify-center transition-all duration-200 hover:scale-105`}
+          className={`fixed ${buttonPosition} z-[60] h-11 w-11 rounded-full ${theme.primary} ${theme.primaryHover} ${theme.text} shadow-lg flex items-center justify-center transition-colors sm:h-14 sm:w-14`}
         >
           <ChatIcon className="w-6 h-6" />
         </button>

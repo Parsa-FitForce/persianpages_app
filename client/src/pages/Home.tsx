@@ -3,6 +3,8 @@ import { Helmet } from 'react-helmet-async';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import CategoryCard from '../components/CategoryCard';
 import ListingCard from '../components/ListingCard';
+import NeighborhoodArtwork from '../components/NeighborhoodArtwork';
+import DirectoryIcon from '../components/DirectoryIcon';
 import { getCitiesByCountry, getCountryByCode, toSlug } from '../i18n/locations';
 import { categoriesApi, listingsApi } from '../services/api';
 import type { Category, Listing } from '../types';
@@ -82,54 +84,51 @@ export default function Home() {
         <script type="application/ld+json">{JSON.stringify(getWebsiteSchema())}</script>
       </Helmet>
 
-      <section className="atlas-grid overflow-hidden bg-ink text-white">
-        <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.1fr_.9fr] lg:px-8 lg:py-24">
+      <section className="home-hero">
+        <div className="mx-auto grid max-w-7xl items-center gap-9 px-4 py-9 sm:px-6 md:py-14 lg:grid-cols-[1.06fr_.94fr] lg:gap-14 lg:px-8 lg:py-16">
           <div>
-            <p className="mb-4 text-sm font-bold text-primary-200">راهنمای جامعه ایرانی، شهر به شهر</p>
-            <h1 className="max-w-3xl text-balance text-4xl font-black leading-[1.25] tracking-tight md:text-6xl">
+            <p className="home-kicker"><span aria-hidden="true" />راهنمای جامعه ایرانی، شهر به شهر</p>
+            <h1 className="home-title text-balance">
               کسب‌وکارهای ایرانی را در شهر خود پیدا کنید
             </h1>
-            <p lang="en" dir="ltr" className="mt-3 w-fit font-latin text-sm font-semibold text-primary-200 md:text-base">Persian business directory by city and category</p>
-            <p className="mt-5 max-w-2xl text-base leading-8 text-slate-300 md:text-lg">
-              از پزشک و وکیل تا رستوران و سوپرمارکت؛ اطلاعات تماس و موقعیت هر کسب‌وکار را در یک راهنمای فارسی مقایسه کنید.
+            <p lang="en" dir="ltr" className="mt-4 w-fit text-sm font-semibold text-primary-800">Persian business directory by city and category</p>
+            <p className="mt-4 max-w-xl text-base leading-8 text-slate-600">
+              دنبال یک رستوران ایرانی یا متخصص فارسی‌زبان می‌گردید؟ اینجا می‌توانید گزینه‌ها را پیدا کنید، مقایسه کنید و مستقیم تماس بگیرید.
             </p>
-            <form className="mt-8 max-w-2xl" onSubmit={(event) => { event.preventDefault(); runSearch(search); }} role="search">
+            <form className="mt-7 max-w-xl" onSubmit={(event) => { event.preventDefault(); runSearch(search); }} role="search">
               <label htmlFor="home-search" className="sr-only">جستجوی کسب‌وکار یا خدمات</label>
-              <div className="flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl shadow-black/20 sm:flex-row">
-                <input id="home-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={selectedCountry ? `چه چیزی در ${selectedCountry.name} می‌خواهید؟` : 'نام کسب‌وکار، تخصص یا خدمات'} className="min-w-0 flex-1 rounded-xl border-0 px-4 py-3.5 text-base text-ink outline-none placeholder:text-slate-400 focus:ring-0" />
-                <button type="submit" className="rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white hover:bg-primary-700">جستجو در راهنما</button>
+              <div className="directory-searchbox">
+                <DirectoryIcon name="search" className="h-5 w-5 shrink-0 text-primary-700" />
+                <input id="home-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={selectedCountry ? `جستجو در ${selectedCountry.name}` : 'نام کسب‌وکار یا خدمات'} className="min-w-0 flex-1 bg-transparent py-3 text-base text-ink placeholder:text-slate-500" />
+                <button type="submit" className="btn-sun shrink-0">جستجو</button>
               </div>
             </form>
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-slate-300">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-600 sm:text-sm">
               <span>جستجوهای رایج:</span>
-              {QUICK_SEARCHES.map((term) => <button key={term} type="button" onClick={() => runSearch(term)} className="border-b border-white/30 pb-0.5 text-white hover:border-saffron hover:text-saffron">{term}</button>)}
+              {QUICK_SEARCHES.map((term) => <button key={term} type="button" onClick={() => runSearch(term)} className="quick-search">{term}</button>)}
             </div>
           </div>
 
-          <aside className="rounded-3xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur-sm md:p-7" aria-label="مسیرهای سریع راهنما">
-            <div className="flex items-center justify-between border-b border-white/15 pb-4">
-              <div><p className="font-bold">از کجا شروع کنیم؟</p><p className="mt-1 text-sm text-slate-300">یک مسیر مستقیم به راهنماهای پرمحتوا</p></div>
-              {selectedCountry && <span className="text-3xl" aria-hidden="true">{selectedCountry.flag}</span>}
-            </div>
-            <div className="mt-3 divide-y divide-white/10">
+          <aside className="home-neighborhood" aria-label="مسیرهای سریع راهنما">
+            <NeighborhoodArtwork className="neighborhood-art" />
+            <div className="neighborhood-cities">
+              <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-sm font-black sm:text-base">{selectedCountry ? `شهرهای ${selectedCountry.name}` : 'از کدام شهر شروع کنیم؟'}</h2><Link to="/select-country" className="text-xs font-bold text-berry hover:underline">همه شهرها</Link></div>
+              <div className="flex flex-wrap gap-2">
               {(countryCities.length > 0
-                ? countryCities.slice(0, 6).map((city) => ({ href: `/browse/${countryCode}/${toSlug(city.nameEn)}`, city: city.name, detail: `راهنمای ${selectedCountry?.name || ''}` }))
-                : STRONG_GUIDES.slice(0, 5)
+                ? countryCities.slice(0, 4).map((city) => ({ href: `/browse/${countryCode}/${toSlug(city.nameEn)}`, city: city.name }))
+                : [STRONG_GUIDES[0], STRONG_GUIDES[4], STRONG_GUIDES[5], STRONG_GUIDES[1]]
               ).map((guide) => (
-                <Link key={guide.href} to={guide.href} className="flex items-center justify-between gap-4 py-3.5 text-sm hover:text-saffron">
-                  <span><strong className="block text-base text-white">{guide.city}</strong><span className="mt-0.5 block text-slate-300">{guide.detail}</span></span>
-                  <svg className="h-5 w-5 shrink-0 rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-                </Link>
+                <Link key={guide.href} to={guide.href} className="neighborhood-city"><DirectoryIcon name="pin" className="h-4 w-4 text-berry" />{guide.city}</Link>
               ))}
+              </div>
             </div>
-            <Link to="/select-country" className="mt-4 inline-flex text-sm font-bold text-primary-200 hover:text-white">مشاهده همه کشورها و شهرها</Link>
           </aside>
         </div>
       </section>
 
-      <section className="border-b border-slate-200 bg-white" aria-label="آمار راهنما">
+      <section className="border-b border-sand bg-white" aria-label="آمار راهنما">
         <div className="mx-auto grid max-w-7xl grid-cols-3 divide-x divide-x-reverse divide-slate-200 px-4 sm:px-6 lg:px-8">
-          <div className="py-5 text-center"><strong className="block text-xl font-black text-ink md:text-2xl">{loading ? '—' : directoryTotal.toLocaleString('fa-IR')}</strong><span className="text-xs text-slate-500 md:text-sm">فهرست کامل</span></div>
+          <div className="py-5 text-center"><strong className="block text-xl font-black text-ink md:text-2xl">{loading ? '—' : directoryTotal.toLocaleString('fa-IR')}</strong><span className="text-xs text-slate-600 md:text-sm">صفحه بررسی‌شده</span></div>
           <div className="py-5 text-center"><strong className="block text-xl font-black text-ink md:text-2xl">{loading ? '—' : categories.length.toLocaleString('fa-IR')}</strong><span className="text-xs text-slate-500 md:text-sm">دسته خدمات</span></div>
           <div className="py-5 text-center"><strong className="block text-xl font-black text-ink md:text-2xl">۲۰</strong><span className="text-xs text-slate-500 md:text-sm">کشور</span></div>
         </div>
@@ -147,9 +146,9 @@ export default function Home() {
         <section className="border-y border-slate-200 bg-white">
           <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 md:py-16 lg:px-8">
             <div className="grid gap-8 lg:grid-cols-[.7fr_1.3fr]">
-              <div><h2 className="text-2xl font-black text-ink md:text-3xl">راهنمای شهرهای پرتقاضا</h2><p className="mt-3 max-w-md leading-8 text-slate-600">به‌جای عبور از صدها صفحه کم‌محتوا، از راهنماهایی شروع کنید که گزینه‌های کافی برای مقایسه دارند.</p><Link to="/select-country" className="btn-secondary mt-6 inline-flex">مرور همه شهرها</Link></div>
-              <nav className="grid gap-3 sm:grid-cols-2" aria-label="شهرهای پرتقاضا">
-                {STRONG_GUIDES.map((guide) => <Link key={guide.href} to={guide.href} className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 p-4 hover:border-primary-300 hover:bg-primary-50/40"><span><strong className="block text-lg text-ink">{guide.city}</strong><span className="mt-1 block text-sm text-slate-500">{guide.detail}</span></span><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-ink text-white" aria-hidden="true">←</span></Link>)}
+              <div><h2 className="text-2xl font-black text-ink md:text-3xl">راهنمای شهرها</h2><p className="mt-3 max-w-md leading-8 text-slate-600">کسب‌وکارهای محلی، از فروشگاه‌های ایرانی تا خدمات حرفه‌ای، در یک راهنمای شهری.</p><Link to="/select-country" className="btn-secondary mt-6 inline-flex">مرور همه شهرها</Link></div>
+              <nav className="grid gap-x-6 sm:grid-cols-2" aria-label="شهرهای پرتقاضا">
+                {STRONG_GUIDES.map((guide) => <Link key={guide.href} to={guide.href} className="city-index-link"><DirectoryIcon name="pin" className="h-5 w-5 shrink-0 text-primary-700" /><span className="flex-1"><strong className="block text-lg text-ink">{guide.city}</strong><span className="mt-1 block text-sm text-slate-600">{guide.detail}</span></span><DirectoryIcon name="arrow" className="h-4 w-4 shrink-0" /></Link>)}
               </nav>
             </div>
           </div>
@@ -162,9 +161,9 @@ export default function Home() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-6 sm:px-6 lg:px-8">
-        <div className="overflow-hidden rounded-3xl bg-lapis px-6 py-9 text-white md:flex md:items-center md:justify-between md:px-10">
-          <div><h2 className="text-2xl font-black">اطلاعات کسب‌وکارتان را خودتان مدیریت کنید</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-blue-100">ثبت مالکیت و تأیید شماره تماس به مشتریان و موتورهای جستجو نشان می‌دهد اطلاعات صفحه از یک منبع دست‌اول می‌آید.</p></div>
-          <Link to="/register" className="mt-5 inline-flex shrink-0 rounded-xl bg-white px-5 py-3 font-bold text-lapis hover:bg-blue-50 md:mt-0">ثبت یا تأیید کسب‌وکار</Link>
+        <div className="directory-invitation overflow-hidden rounded-2xl px-6 py-9 md:flex md:items-center md:justify-between md:gap-8 md:px-10">
+          <div><h2 className="text-2xl font-black">اطلاعات کسب‌وکارتان را خودتان مدیریت کنید</h2><p className="mt-2 max-w-2xl text-sm leading-7 text-slate-600">صفحه کسب‌وکارتان را ثبت کنید یا مالکیت صفحه موجود را تأیید کنید تا مشتریان اطلاعات درست را ببینند.</p></div>
+          <Link to="/register" className="btn-primary mt-5 inline-flex shrink-0 md:mt-0">ثبت یا تأیید کسب‌وکار</Link>
         </div>
       </section>
     </div>
